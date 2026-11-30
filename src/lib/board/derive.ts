@@ -1,3 +1,4 @@
+import { applyDiagramChange, isDiagramType, parseDiagramSpec } from "./diagrams";
 import type { AnnotationKind, BoardOp, InkColor, TextStyle } from "./ops";
 
 export interface BoardAnnotation {
@@ -127,12 +128,15 @@ export function deriveBoardState(ops: readonly BoardOp[]): DerivedBoardState {
         break;
       }
       case "diagram": {
+        const normalizedSpec = isDiagramType(op.type)
+          ? parseDiagramSpec(op.type, op.spec)
+          : { ...op.spec };
         blocks.push({
           kind: "diagram",
           id: op.id,
           stepIndex: currentStepIndex,
           type: op.type,
-          spec: { ...op.spec },
+          spec: normalizedSpec,
         });
         break;
       }
@@ -142,12 +146,13 @@ export function deriveBoardState(ops: readonly BoardOp[]): DerivedBoardState {
         );
         if (targetIndex !== -1) {
           const target = blocks[targetIndex] as BoardDiagramBlock;
+          const nextSpec =
+            isDiagramType(target.type) && "action" in op.changes
+              ? applyDiagramChange(target.type, target.spec, op.changes)
+              : { ...target.spec, ...op.changes };
           blocks[targetIndex] = {
             ...target,
-            spec: {
-              ...target.spec,
-              ...op.changes,
-            },
+            spec: nextSpec,
           };
         }
         break;

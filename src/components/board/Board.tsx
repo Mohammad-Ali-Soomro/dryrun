@@ -128,7 +128,9 @@ export function Board({
                       />
                     )}
                     {block.kind === "step" && <StepBlock block={block} />}
-                    {block.kind === "diagram" && <DiagramBlock block={block} />}
+                    {block.kind === "diagram" && (
+                      <DiagramBlock block={block} reducedMotion={reducedMotion} />
+                    )}
                     {block.kind === "tryStep" && <TryStepBlock block={block} />}
                     {block.kind === "pageBreak" && <PageBreakBlock id={block.id} />}
                   </div>

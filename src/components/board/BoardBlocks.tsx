@@ -13,6 +13,7 @@ import type {
 } from "@/lib/board/derive";
 import { TEXT_CHAR_DURATION_MS } from "@/lib/board/queue";
 import { cn } from "@/lib/utils";
+import { DiagramRenderer } from "./diagrams/DiagramRenderer";
 
 const COLOR_CLASS: Record<BoardTextBlock["color"], string> = {
   ink: "text-[var(--ai-ink)]",
@@ -224,34 +225,19 @@ export function StepBlock({ block }: { block: BoardStepBlock }) {
   );
 }
 
-export function DiagramBlock({ block }: { block: BoardDiagramBlock }) {
-  const summary = JSON.stringify(block.spec);
+export function DiagramBlock({
+  block,
+  reducedMotion,
+}: {
+  block: BoardDiagramBlock;
+  reducedMotion: boolean;
+}) {
   return (
-    <div data-block-id={block.id} className="w-full max-w-lg">
-      <svg
-        viewBox="0 0 460 110"
-        role="img"
-        aria-label={`${block.type} diagram`}
-        className="h-auto w-full rounded-[12px] border border-[#DFDACB] bg-[#F7F4EC]"
-      >
-        <rect
-          x="10"
-          y="10"
-          width="440"
-          height="90"
-          rx="10"
-          fill="#FBFAF6"
-          stroke="#1F3A8A"
-          strokeWidth="1.5"
-          strokeDasharray="5 4"
-        />
-        <text x="24" y="36" fill="#1F3A8A" fontSize="13" fontWeight="600" fontFamily="monospace">
-          diagram: {block.type}
-        </text>
-        <text x="24" y="64" fill="#475569" fontSize="12" fontFamily="monospace">
-          {summary.length > 56 ? `${summary.slice(0, 53)}...` : summary}
-        </text>
-      </svg>
+    <div
+      data-block-id={block.id}
+      className="w-full max-w-[760px] overflow-hidden rounded-[12px] border border-[#E6E2D6] bg-[#FBFAF6]/70 p-2 sm:p-3"
+    >
+      <DiagramRenderer block={block} reducedMotion={reducedMotion} />
     </div>
   );
 }

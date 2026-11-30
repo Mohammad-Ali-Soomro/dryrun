@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isDiagramType, parseDiagramSpec } from "./diagrams";
 
 export const textStyleSchema = z.enum(["heading", "line", "note", "answer"]);
 export type TextStyle = z.infer<typeof textStyleSchema>;
@@ -31,12 +32,26 @@ export const codeOpSchema = z.object({
   highlightLines: z.array(z.number().int().positive()).optional(),
 });
 
-export const diagramOpSchema = z.object({
-  op: z.literal("diagram"),
-  id: z.string().min(1),
-  type: z.string().min(1),
-  spec: z.record(z.string(), z.unknown()),
-});
+export const diagramOpSchema = z
+  .object({
+    op: z.literal("diagram"),
+    id: z.string().min(1),
+    type: z.string().min(1),
+    spec: z.record(z.string(), z.unknown()),
+  })
+  .superRefine((val, ctx) => {
+    if (isDiagramType(val.type)) {
+      try {
+        parseDiagramSpec(val.type, val.spec);
+      } catch (err) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["spec"],
+          message: err instanceof Error ? err.message : "Invalid diagram spec",
+        });
+      }
+    }
+  });
 
 export const diagramUpdateOpSchema = z.object({
   op: z.literal("diagramUpdate"),

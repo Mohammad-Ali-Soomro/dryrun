@@ -2,17 +2,19 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, FastForward, Play, RotateCcw, Sparkles, Zap } from "lucide-react";
+import { ArrowLeft, FastForward, Play, RotateCcw, Zap } from "lucide-react";
 import { Board } from "@/components/board/Board";
 import { DryRunLogo } from "@/components/ui/DryRunLogo";
+import { DIAGRAM_DEMO_PRESETS } from "@/lib/board/diagrams/demos";
 import { parseBoardOps } from "@/lib/board/ops";
-import { QUICKSORT_LOMUTO_SAMPLE } from "@/lib/board/sample-lesson";
 import { createStoreBoardQueue, useBoardStore } from "@/store/board-store";
+import { cn } from "@/lib/utils";
 
-const INITIAL_JSON = JSON.stringify(QUICKSORT_LOMUTO_SAMPLE, null, 2);
+const INITIAL_PRESET = DIAGRAM_DEMO_PRESETS[0]!;
 
 export function BoardDevSandbox() {
-  const [jsonText, setJsonText] = useState(INITIAL_JSON);
+  const [activePresetId, setActivePresetId] = useState(INITIAL_PRESET.id);
+  const [jsonText, setJsonText] = useState(() => JSON.stringify(INITIAL_PRESET.ops, null, 2));
   const [error, setError] = useState<string | null>(null);
 
   const ops = useBoardStore((s) => s.ops);
@@ -81,9 +83,14 @@ export function BoardDevSandbox() {
     queueRef.current.applyInstant(validated);
   }
 
-  function handleLoadSample() {
+  function handleSelectPreset(presetId: string) {
+    const preset = DIAGRAM_DEMO_PRESETS.find((p) => p.id === presetId);
+    if (!preset) return;
+    setActivePresetId(preset.id);
     setError(null);
-    setJsonText(INITIAL_JSON);
+    setJsonText(JSON.stringify(preset.ops, null, 2));
+    queueRef.current?.reset();
+    queueRef.current?.enqueueMany(preset.ops);
   }
 
   return (
@@ -92,11 +99,9 @@ export function BoardDevSandbox() {
         <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-3 px-3 sm:px-6">
           <div className="flex items-center gap-3">
             <DryRunLogo compact />
-            <div>
-              <h1 className="text-sm font-semibold text-[var(--text)] sm:text-base">
-                Board Engine Sandbox
-              </h1>
-            </div>
+            <h1 className="text-sm font-semibold text-[var(--text)] sm:text-base">
+              Board Engine Sandbox
+            </h1>
           </div>
 
           <div className="flex items-center gap-2">
@@ -116,8 +121,8 @@ export function BoardDevSandbox() {
         </div>
       </header>
 
-      <main className="mx-auto grid w-full max-w-7xl flex-1 grid-cols-1 gap-4 px-3 py-4 sm:px-6 sm:py-6 lg:grid-cols-[400px_minmax(0,1fr)] lg:gap-6">
-        {/* Controls + JSON Ops Input */}
+      <main className="mx-auto grid w-full max-w-7xl flex-1 grid-cols-1 gap-4 px-3 py-4 sm:px-6 sm:py-6 lg:grid-cols-[420px_minmax(0,1fr)] lg:gap-6">
+        {/* Controls + Preset Picker + JSON Ops Input */}
         <section
           aria-label="BoardOp JSON controls"
           className="flex flex-col gap-3 rounded-[14px] border border-[var(--chrome-border)] bg-[var(--chrome-2)] p-3.5 sm:p-4 lg:sticky lg:top-20 lg:max-h-[calc(100dvh-6.5rem)]"
@@ -161,23 +166,41 @@ export function BoardDevSandbox() {
             </button>
           </div>
 
+          {/* 10 Diagram Mini Demos */}
+          <div>
+            <p className="mb-2 text-xs font-semibold text-[var(--text)]">
+              Lesson &amp; diagram demos
+            </p>
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Diagram demo presets">
+              {DIAGRAM_DEMO_PRESETS.map((preset) => {
+                const active = activePresetId === preset.id;
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => handleSelectPreset(preset.id)}
+                    aria-pressed={active}
+                    className={cn(
+                      "rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-lime)]",
+                      active
+                        ? "bg-[var(--accent-lime)] text-[var(--chrome)]"
+                        : "border border-[var(--chrome-border)] bg-[var(--chrome)] text-[var(--text)] hover:border-[var(--accent-lime)]/70",
+                    )}
+                  >
+                    {preset.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           <div className="flex items-center justify-between gap-2 text-xs text-[#A0A8B8]">
             <label htmlFor="board-ops-json" className="font-semibold text-[var(--text)]">
               BoardOp[] JSON
             </label>
-            <div className="flex items-center gap-2">
-              <span className="font-mono">
-                {parsedCount !== null ? `${parsedCount} valid ops` : "Invalid JSON"}
-              </span>
-              <button
-                type="button"
-                onClick={handleLoadSample}
-                className="inline-flex items-center gap-1 rounded-full border border-[var(--chrome-border)] px-2.5 py-1 text-[11px] font-medium text-[var(--accent-lime)] hover:bg-[var(--chrome)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-lime)]"
-              >
-                <Sparkles className="size-3" aria-hidden="true" />
-                QuickSort sample
-              </button>
-            </div>
+            <span className="font-mono">
+              {parsedCount !== null ? `${parsedCount} valid ops` : "Invalid JSON"}
+            </span>
           </div>
 
           {error && (
@@ -194,8 +217,8 @@ export function BoardDevSandbox() {
             value={jsonText}
             onChange={(e) => setJsonText(e.target.value)}
             spellCheck={false}
-            rows={14}
-            className="min-h-[240px] w-full flex-1 resize-y rounded-[12px] border border-[var(--chrome-border)] bg-[var(--chrome)] p-3 font-mono text-xs leading-relaxed text-[var(--text)] focus-visible:border-[var(--accent-lime)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-lime)]"
+            rows={12}
+            className="min-h-[200px] w-full flex-1 resize-y rounded-[12px] border border-[var(--chrome-border)] bg-[var(--chrome)] p-3 font-mono text-xs leading-relaxed text-[var(--text)] focus-visible:border-[var(--accent-lime)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-lime)]"
           />
 
           <p className="font-mono text-[11px] text-[#A0A8B8] sm:hidden">
