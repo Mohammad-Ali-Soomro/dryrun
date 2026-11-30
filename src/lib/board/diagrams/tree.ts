@@ -48,6 +48,11 @@ export const treeChangeSchema = z.discriminatedUnion("action", [
     id: z.string().min(1),
     order: z.number().int().positive(),
   }),
+  z.object({
+    action: z.literal("swapValues"),
+    idA: z.string().min(1),
+    idB: z.string().min(1),
+  }),
 ]);
 
 export type TreeChange = z.infer<typeof treeChangeSchema>;
@@ -246,6 +251,20 @@ export function applyTreeChange(rawSpec: unknown, rawChange: unknown): TreeSpec 
       return {
         ...spec,
         nodes: nodes.map((n) => (n.id === change.id ? { ...n, visitOrder: change.order } : n)),
+      };
+    }
+
+    case "swapValues": {
+      const a = nodes.find((n) => n.id === change.idA);
+      const b = nodes.find((n) => n.id === change.idB);
+      if (a && b) {
+        [a.value, b.value] = [b.value, a.value];
+      }
+      return {
+        ...spec,
+        nodes: nodes.map((n) =>
+          n.id === change.idA || n.id === change.idB ? { ...n, highlight: "active" } : n,
+        ),
       };
     }
   }
