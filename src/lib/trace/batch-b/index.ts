@@ -1,0 +1,85 @@
+import type { TraceEngine } from "../types";
+import {
+  bPlusTreeEngine,
+  numberConversionsEngine,
+  normalizationEngine,
+  relationalAlgebraEngine,
+  subnettingCidrEngine,
+  truthTableKMapEngine,
+} from "./hardware-db-net";
+import {
+  bankersAlgorithmEngine,
+  cscanDiskEngine,
+  fifoPageEngine,
+  lruPageEngine,
+  optimalPageEngine,
+  scanDiskEngine,
+  sstfDiskEngine,
+} from "./os-memory-disk";
+import {
+  fcfsEngine,
+  prioritySchedulingEngine,
+  roundRobinEngine,
+  sjfEngine,
+  srtfEngine,
+} from "./os-scheduling";
+import {
+  dfaRunEngine,
+  firstFollowEngine,
+  ll1TableEngine,
+  nfaToDfaEngine,
+  regexToNfaEngine,
+} from "./theory-compiler";
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export const BATCH_B_ENGINES: TraceEngine<any>[] = [
+  fcfsEngine,
+  sjfEngine,
+  srtfEngine,
+  roundRobinEngine,
+  prioritySchedulingEngine,
+  fifoPageEngine,
+  lruPageEngine,
+  optimalPageEngine,
+  bankersAlgorithmEngine,
+  sstfDiskEngine,
+  scanDiskEngine,
+  cscanDiskEngine,
+  dfaRunEngine,
+  nfaToDfaEngine,
+  regexToNfaEngine,
+  firstFollowEngine,
+  ll1TableEngine,
+  numberConversionsEngine,
+  truthTableKMapEngine,
+  bPlusTreeEngine,
+  relationalAlgebraEngine,
+  normalizationEngine,
+  subnettingCidrEngine,
+];
+
+export {
+  fcfsEngine,
+  sjfEngine,
+  srtfEngine,
+  roundRobinEngine,
+  prioritySchedulingEngine,
+  fifoPageEngine,
+  lruPageEngine,
+  optimalPageEngine,
+  bankersAlgorithmEngine,
+  sstfDiskEngine,
+  scanDiskEngine,
+  cscanDiskEngine,
+  dfaRunEngine,
+  nfaToDfaEngine,
+  regexToNfaEngine,
+  firstFollowEngine,
+  ll1TableEngine,
+  numberConversionsEngine,
+  truthTableKMapEngine,
+  bPlusTreeEngine,
+  relationalAlgebraEngine,
+  normalizationEngine,
+  subnettingCidrEngine,
+};
