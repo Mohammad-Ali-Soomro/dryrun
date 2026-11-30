@@ -1,9 +1,14 @@
 import { BATCH_A_ENGINES } from "./batch-a";
 import { BATCH_B_ENGINES } from "./batch-b";
+import { BATCH_C_ENGINES } from "./batch-c";
 import type { Trace, TraceEngine } from "./types";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export const ALL_TRACE_ENGINES: TraceEngine<any>[] = [...BATCH_A_ENGINES, ...BATCH_B_ENGINES];
+export const ALL_TRACE_ENGINES: TraceEngine<any>[] = [
+  ...BATCH_A_ENGINES,
+  ...BATCH_B_ENGINES,
+  ...BATCH_C_ENGINES,
+];
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const ENGINE_MAP = new Map<string, TraceEngine<any>>(
