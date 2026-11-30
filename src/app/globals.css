@@ -108,3 +108,38 @@
   line-height: 2.2;
   direction: rtl;
 }
+
+@keyframes board-math-wipe {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0% 0 0);
+  }
+}
+
+@keyframes board-stroke-draw {
+  from {
+    stroke-dashoffset: 100;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.animate-board-math-wipe {
+  animation: board-math-wipe 520ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-board-stroke-draw {
+  animation: board-stroke-draw 400ms ease-out forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-board-math-wipe,
+  .animate-board-stroke-draw {
+    animation: none !important;
+    clip-path: none !important;
+    stroke-dashoffset: 0 !important;
+  }
+}
