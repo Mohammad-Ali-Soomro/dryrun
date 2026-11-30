@@ -5,6 +5,7 @@ import type { BoardAnnotation, BoardBlock } from "@/lib/board/derive";
 import { useBoardStore } from "@/store/board-store";
 import { cn } from "@/lib/utils";
 import { AnnotationOverlay } from "./AnnotationOverlay";
+import { InkLayer } from "./InkLayer";
 import {
   CodeBlock,
   DiagramBlock,
@@ -18,6 +19,7 @@ import {
 interface BoardProps {
   className?: string;
   connectStore?: boolean;
+  enableDrawing?: boolean;
   blocks?: readonly BoardBlock[];
   annotations?: readonly BoardAnnotation[];
   completedOpIds?: Readonly<Record<string, true>>;
@@ -27,6 +29,7 @@ interface BoardProps {
 export function Board({
   className,
   connectStore = false,
+  enableDrawing = true,
   blocks: blocksProp,
   annotations: annotationsProp,
   completedOpIds: completedProp,
@@ -147,6 +150,8 @@ export function Board({
           completedOpIds={completedOpIds}
           reducedMotion={reducedMotion}
         />
+
+        {enableDrawing && <InkLayer containerRef={surfaceRef} blocks={blocks} />}
 
         <div ref={bottomAnchorRef} className="h-2" />
       </div>

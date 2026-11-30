@@ -1,22 +1,22 @@
 "use client";
 
 import { useState } from "react";
-import { Eraser, Palette, Pen, Redo2, Type, Undo2, X } from "lucide-react";
+import { Eraser, Palette, Pen, PencilLine, Redo2, Type, Undo2, X } from "lucide-react";
+import { STUDENT_INK_COLORS, useStrokeStore } from "@/store/stroke-store";
 import { cn } from "@/lib/utils";
 
-export type PenTool = "pen" | "eraser" | "text";
-
-const INK_COLORS = [
-  { id: "student-ink", label: "Student Ink", hex: "#111827" },
-  { id: "ai-ink", label: "Blue Ink", hex: "#1F3A8A" },
-  { id: "correct", label: "Green Ink", hex: "#16A34A" },
-  { id: "wrong", label: "Red Ink", hex: "#DC2626" },
-  { id: "highlight", label: "Highlighter", hex: "#FDE68A" },
-] as const;
-
 export function PenToolbar() {
-  const [activeTool, setActiveTool] = useState<PenTool>("pen");
-  const [activeColor, setActiveColor] = useState<string>("#111827");
+  const activeTool = useStrokeStore((s) => s.activeTool);
+  const activeColor = useStrokeStore((s) => s.activeColor);
+  const freeDraw = useStrokeStore((s) => s.freeDraw);
+  const pastCount = useStrokeStore((s) => s.past.length);
+  const futureCount = useStrokeStore((s) => s.future.length);
+  const setTool = useStrokeStore((s) => s.setTool);
+  const setColor = useStrokeStore((s) => s.setColor);
+  const toggleFreeDraw = useStrokeStore((s) => s.toggleFreeDraw);
+  const undo = useStrokeStore((s) => s.undo);
+  const redo = useStrokeStore((s) => s.redo);
+
   const [showColors, setShowColors] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -24,7 +24,7 @@ export function PenToolbar() {
     <>
       <button
         type="button"
-        onClick={() => setActiveTool("pen")}
+        onClick={() => setTool("pen")}
         aria-label="Pen tool"
         aria-pressed={activeTool === "pen"}
         className={cn(
@@ -39,7 +39,7 @@ export function PenToolbar() {
 
       <button
         type="button"
-        onClick={() => setActiveTool("eraser")}
+        onClick={() => setTool("eraser")}
         aria-label="Eraser tool"
         aria-pressed={activeTool === "eraser"}
         className={cn(
@@ -54,8 +54,8 @@ export function PenToolbar() {
 
       <button
         type="button"
-        onClick={() => setActiveTool("text")}
-        aria-label="Text tool"
+        onClick={() => setTool("text")}
+        aria-label="Typed answer tool"
         aria-pressed={activeTool === "text"}
         className={cn(
           "flex size-10 items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-lime)]",
@@ -67,20 +67,40 @@ export function PenToolbar() {
         <Type className="size-4" aria-hidden="true" />
       </button>
 
+      <button
+        type="button"
+        onClick={toggleFreeDraw}
+        aria-label="Toggle free-draw mode"
+        aria-pressed={freeDraw}
+        title={freeDraw ? "Free-draw enabled" : "Enable free-draw anywhere"}
+        className={cn(
+          "flex size-10 items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-lime)]",
+          freeDraw
+            ? "bg-[var(--accent-lime)]/25 text-[var(--accent-lime)] ring-1 ring-[var(--accent-lime)]"
+            : "text-[var(--text)] hover:bg-[var(--accent)]",
+        )}
+      >
+        <PencilLine className="size-4" aria-hidden="true" />
+      </button>
+
       <div className="my-0.5 h-px w-6 bg-[var(--chrome-border)]" aria-hidden="true" />
 
       <button
         type="button"
+        onClick={undo}
+        disabled={pastCount === 0}
         aria-label="Undo last stroke"
-        className="flex size-10 items-center justify-center rounded-full text-[var(--text)] transition-colors hover:bg-[var(--accent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-lime)]"
+        className="flex size-10 items-center justify-center rounded-full text-[var(--text)] transition-colors hover:bg-[var(--accent)] disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-lime)]"
       >
         <Undo2 className="size-4" aria-hidden="true" />
       </button>
 
       <button
         type="button"
+        onClick={redo}
+        disabled={futureCount === 0}
         aria-label="Redo stroke"
-        className="flex size-10 items-center justify-center rounded-full text-[var(--text)] transition-colors hover:bg-[var(--accent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-lime)]"
+        className="flex size-10 items-center justify-center rounded-full text-[var(--text)] transition-colors hover:bg-[var(--accent)] disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-lime)]"
       >
         <Redo2 className="size-4" aria-hidden="true" />
       </button>
@@ -109,12 +129,12 @@ export function PenToolbar() {
             aria-label="Select ink color"
             className="absolute top-0 left-13 z-30 flex items-center gap-2 rounded-full border border-[var(--chrome-border)] bg-[var(--chrome-2)] px-3 py-2"
           >
-            {INK_COLORS.map((color) => (
+            {STUDENT_INK_COLORS.map((color) => (
               <button
                 key={color.id}
                 type="button"
                 onClick={() => {
-                  setActiveColor(color.hex);
+                  setColor(color.hex);
                   setShowColors(false);
                 }}
                 aria-label={color.label}

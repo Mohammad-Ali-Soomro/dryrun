@@ -246,12 +246,14 @@ export function TryStepBlock({ block }: { block: BoardTryStepBlock }) {
   return (
     <div
       data-block-id={block.id}
-      className="w-full rounded-[12px] border-2 border-dashed border-[#1F3A8A]/45 bg-[#FDE68A]/25 px-3.5 py-2.5"
+      data-student-zone={block.id}
+      className="w-full rounded-[12px] border-2 border-dashed border-[#1F3A8A]/45 bg-[#FDE68A]/20 px-3.5 py-3"
     >
       <p className="font-sans text-xs font-semibold uppercase tracking-wider text-[var(--ai-ink)]">
-        Your turn
+        Your turn (write below)
       </p>
       <p className="font-hand mt-0.5 text-xl text-[var(--student-ink)]">{block.prompt}</p>
+      <div className="mt-2 min-h-[120px] rounded-[8px] border border-dashed border-[#1F3A8A]/20 bg-[#FBFAF6]/55" />
     </div>
   );
 }

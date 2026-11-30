@@ -5,6 +5,8 @@ import Link from "next/link";
 import { ArrowLeft, Clock, ListChecks, Settings } from "lucide-react";
 import { Board } from "@/components/board/Board";
 import { PenToolbar } from "@/components/board/PenToolbar";
+import { TypedAnswerBox } from "@/components/board/TypedAnswerBox";
+import { useStrokeStore } from "@/store/stroke-store";
 import { VoiceDock } from "@/components/session/VoiceDock";
 import { SubtitleBar } from "@/components/session/SubtitleBar";
 import { StepsDrawer } from "@/components/session/StepsDrawer";
@@ -24,6 +26,7 @@ export function SessionShell({ session }: SessionShellProps) {
   const [overlayStepsOpen, setOverlayStepsOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [feedbackVariant, setFeedbackVariant] = useState<"correct" | "wrong" | null>(null);
+  const typedFallbackOpen = useStrokeStore((s) => s.typedFallbackOpen);
 
   function cycleVoiceStatus() {
     setVoiceStatus((current) => {
@@ -161,6 +164,11 @@ export function SessionShell({ session }: SessionShellProps) {
 
           {feedbackVariant === null && (
             <div className="pointer-events-none absolute inset-x-0 bottom-3 z-20 flex flex-col items-center gap-2.5 px-3 sm:bottom-5">
+              {typedFallbackOpen && (
+                <div className="pointer-events-auto w-full max-w-2xl">
+                  <TypedAnswerBox />
+                </div>
+              )}
               <div className="pointer-events-auto w-full max-w-2xl">
                 <SubtitleBar
                   subtitles={session.subtitles}
