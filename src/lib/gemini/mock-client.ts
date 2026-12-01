@@ -30,6 +30,48 @@ export class MockGeminiClient implements GeminiClient {
 
     const label = params.taskLabel ?? params.route;
 
+    if (label === "study-plan") {
+      const text =
+        typeof params.contents === "string" ? params.contents : JSON.stringify(params.contents);
+      const topic = /dijkstra/i.test(text)
+        ? "Dijkstra’s shortest path"
+        : "Core concepts in your material";
+      return params.schema.parse({
+        title: "Your exam study plan",
+        sourceSummary:
+          "This preview uses a deterministic sample plan while Gemini mock mode is enabled.",
+        topics: [
+          {
+            id: "topic-foundations",
+            title: `${topic}: foundations`,
+            overview: "Start with the core idea and the information each step needs.",
+            examPriority: "high",
+            reason: "Builds the understanding needed for the later worked examples.",
+            learningGoals: ["Explain the main idea", "Identify the input and initial state"],
+            estimatedMinutes: 15,
+          },
+          {
+            id: "topic-worked-example",
+            title: `${topic}: worked example`,
+            overview: "Trace a representative problem and record each intermediate state.",
+            examPriority: "high",
+            reason: "Showing intermediate work is central to a complete exam answer.",
+            learningGoals: ["Work through each transition", "Check the final result"],
+            estimatedMinutes: 25,
+          },
+          {
+            id: "topic-exam-practice",
+            title: `${topic}: exam practice`,
+            overview: "Apply the method independently and explain why each step is valid.",
+            examPriority: "medium",
+            reason: "Independent practice helps reveal which steps need more review.",
+            learningGoals: ["Solve a new example", "State complexity or key limitations"],
+            estimatedMinutes: 20,
+          },
+        ],
+      });
+    }
+
     if (label === "intake") {
       const promptText =
         typeof params.contents === "string" ? params.contents : JSON.stringify(params.contents);
@@ -424,8 +466,8 @@ export class MockGeminiClient implements GeminiClient {
       return params.schema.parse({
         score: hasGoodAnswer ? 2 : 1,
         reason: hasGoodAnswer
-          ? "Shabash! Concept aur key complexity bilkul sahi explain ki."
-          : "Idea theek tha, magar exact Big-O ya edge condition miss ho gayi.",
+          ? "You explained the concept and its key complexity clearly."
+          : "You have the main idea. Check the exact complexity or edge condition.",
         idealKeyPoint: "Dijkstra picks the minimum unvisited vertex in O((V + E) log V).",
       });
     }

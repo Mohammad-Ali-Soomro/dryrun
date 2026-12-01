@@ -29,7 +29,7 @@ export async function generateExamQuestionSet(
     systemInstruction: [
       "You are an exam question author for Pakistani CS and AI university exams (FAST/GIKI/LUMS/NUST style).",
       `Generate ${input.count} exam-style question(s) for course "${input.course}", topic "${input.topic}", each worth exactly ${input.marks} marks.`,
-      "For each question, include: a clear problem statement, rubric [{id, criterion, marks}] whose marks sum strictly to the total marks, expectedAnswerStructure[], commonMistakes[], examTips[], and 4 short oral vivaQuestions (definition, why, compare, complexity) in natural Pakistani Roman Urdu + English.",
+      "For each question, include: a clear problem statement, rubric [{id, criterion, marks}] whose marks sum strictly to the total marks, expectedAnswerStructure[], commonMistakes[], examTips[], and 4 short oral vivaQuestions (definition, why, compare, complexity) in clear English.",
       "If the topic maps to a standard algorithm trace (e.g. dijkstra, bfs, dfs, quickSortLomuto, bellmanFord, lruPage, fcfs), set suggestedTrace accordingly.",
     ].join(" "),
     requestId,
@@ -144,7 +144,7 @@ export async function evaluateVivaAnswer(
     systemInstruction: [
       "You are Ustad conducting a quick CS/AI viva voce.",
       "Score the student's answer from 0 to 2 (0 = incorrect/off-track, 1 = partially right or missing key detail, 2 = clear and accurate).",
-      "Return a concise 1-line reason in conversational Pakistani Roman Urdu mixed with English CS technical terms, plus the idealKeyPoint.",
+      "Return a concise one-line reason in clear English, plus the idealKeyPoint.",
     ].join(" "),
     requestId,
     route: "/api/exam/viva",

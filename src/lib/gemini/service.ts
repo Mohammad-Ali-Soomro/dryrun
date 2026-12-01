@@ -7,6 +7,7 @@ import { MockGeminiClient } from "./mock-client";
 import {
   lessonPlanSchema,
   problemSpecSchema,
+  studyPlanSchema,
   traceLessonWordingSchema,
   transliterateResponseSchema,
   verifyResponseSchema,
@@ -14,6 +15,7 @@ import {
   type LessonPlan,
   type LessonPlanStep,
   type ProblemSpec,
+  type StudyPlan,
   type TransliterateRequest,
   type TransliterateResponse,
   type VerifyRequest,
@@ -104,9 +106,24 @@ export async function intakeProblem(
       },
     });
   }
+  if (input.attachments?.length) {
+    for (const attachment of input.attachments) {
+      if (attachment.text !== undefined) {
+        parts.push({ text: `Source file: ${attachment.fileName}\n${attachment.text}` });
+      } else if (attachment.base64) {
+        parts.push({
+          inlineData: {
+            mimeType: attachment.mimeType,
+            data: attachment.base64,
+          },
+        });
+        parts.push({ text: `The preceding document is named ${attachment.fileName}.` });
+      }
+    }
+  }
   if (input.text) {
     parts.push({ text: input.text });
-  } else {
+  } else if (!input.attachments?.length && !input.imageBase64) {
     parts.push({
       text: "Extract the CS/AI/Math exam problem from this image. Preserve code blocks, tables, and LaTeX math.",
     });
@@ -117,13 +134,49 @@ export async function intakeProblem(
     contents: [{ role: "user", parts }],
     systemInstruction: [
       "You are the DryRun exam intake parser for CS & AI undergraduates.",
-      "OCR & normalize the user's text or past-paper photo into ProblemSpec JSON.",
-      "Preserve code formatting, table rows, and math equations in LaTeX.",
+      "Read the user's question and attached course material as context, then return one clear ProblemSpec JSON for the first useful guided lesson. If the request names a topic or exam goal, honor it; otherwise choose a representative topic and question from the uploaded material.",
+      "Preserve code formatting, table rows, and math equations in LaTeX. Add relevant source facts to givens so the next lesson steps stay grounded in the material.",
       `If the problem asks to trace/dry-run an algorithm, set kind='trace' and populate suggestedTrace with one of: ${availableTraces}.`,
     ].join(" "),
     requestId,
     route: "/api/intake",
     taskLabel: "intake",
+  });
+}
+
+export async function buildStudyPlan(
+  input: IntakeRequest,
+  requestId: string,
+  client?: GeminiClient,
+): Promise<StudyPlan> {
+  const ai = resolveClient(client);
+  const parts: Part[] = [];
+  if (input.text) parts.push({ text: input.text });
+  if (input.imageBase64) {
+    parts.push({ inlineData: { mimeType: input.imageMimeType, data: input.imageBase64 } });
+  }
+  for (const attachment of input.attachments ?? []) {
+    if (attachment.text !== undefined) {
+      parts.push({ text: `Source file: ${attachment.fileName}\n${attachment.text}` });
+    } else if (attachment.base64) {
+      parts.push({
+        inlineData: { mimeType: attachment.mimeType, data: attachment.base64 },
+      });
+      parts.push({ text: `The preceding document is named ${attachment.fileName}.` });
+    }
+  }
+
+  return generateStructuredWithRetry(ai, {
+    schema: studyPlanSchema,
+    contents: [{ role: "user", parts }],
+    systemInstruction: [
+      "You are DryRun, an expert exam-preparation tutor. Inspect the supplied course material and create a concise study roadmap grounded only in that material.",
+      "Group overlapping ideas into clear topics, put prerequisites before dependent topics, and rank exam priority from explicit emphasis in the material. Do not invent syllabus topics, past-paper frequency, or exam guarantees.",
+      "Return 1 to 12 topics. Keep each overview and reason to one sentence, give 2 to 5 concrete learning goals, and estimate focused study minutes for each topic.",
+    ].join(" "),
+    requestId,
+    route: "/api/study-plan",
+    taskLabel: "study-plan",
   });
 }
 

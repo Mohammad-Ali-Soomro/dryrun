@@ -95,7 +95,7 @@ export function VivaModeView({ question, onExit }: VivaModeViewProps) {
         ...results,
         {
           questionId: activePrompt.id,
-          questionText: activePrompt.questionUrdu,
+          questionText: activePrompt.questionEnglish,
           studentAnswer: answerText.trim(),
           evaluation: payload,
         },
@@ -162,9 +162,8 @@ export function VivaModeView({ question, onExit }: VivaModeViewProps) {
 
           <div className="rounded-[12px] border border-[#E6E2D6] bg-[var(--paper)] p-4 text-[var(--student-ink)]">
             <p className="font-hand text-xl font-semibold text-[var(--ai-ink)]">
-              {activePrompt.questionUrdu}
+              {activePrompt.questionEnglish}
             </p>
-            <p className="mt-1 text-xs text-[#475569]">{activePrompt.questionEnglish}</p>
           </div>
 
           <div className="flex justify-center">
@@ -183,7 +182,7 @@ export function VivaModeView({ question, onExit }: VivaModeViewProps) {
               rows={3}
               value={answerText}
               onChange={(e) => setAnswerText(e.target.value)}
-              placeholder="Explain in Urdu + English technical terms..."
+              placeholder="Explain your answer in a few sentences…"
               className="w-full rounded-[12px] border border-[var(--chrome-border)] bg-[var(--chrome)] p-3 text-sm text-[var(--text)] placeholder:text-[var(--muted-ink)] focus:border-[var(--accent-lime)] focus:outline-none"
             />
             {error && (

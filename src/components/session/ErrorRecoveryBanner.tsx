@@ -124,10 +124,9 @@ export function ErrorRecoveryBanner({ onRetryPlan }: ErrorRecoveryBannerProps) {
       <div className="flex min-w-0 items-start gap-2.5">
         <Icon className="mt-0.5 size-4 shrink-0 text-[#FCA5A5]" aria-hidden="true" />
         <div className="min-w-0">
-          <p className="font-semibold text-[#FCA5A5]">{activeDetails.title}</p>
-          <p className="text-[11px] leading-relaxed text-[#CBD5E1]">{activeDetails.message}</p>
-          <p dir="rtl" lang="ur" className="urdu-subtitle mt-0.5 text-right text-xs text-[#E2E8F0]">
-            {activeDetails.urduHint}
+          <p className="font-semibold text-[#a4463f]">{activeDetails.title}</p>
+          <p className="text-[11px] leading-relaxed text-[var(--muted-ink)]">
+            {activeDetails.message}
           </p>
         </div>
       </div>

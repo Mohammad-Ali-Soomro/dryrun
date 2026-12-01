@@ -1,7 +1,6 @@
 "use client";
 
 import type { SubtitleLanguage } from "@/lib/curriculum/mock-data";
-import { cn } from "@/lib/utils";
 import { useLiveStore } from "@/store/live-store";
 
 interface SubtitleBarProps {
@@ -10,52 +9,26 @@ interface SubtitleBarProps {
   onLanguageChange?: (language: SubtitleLanguage) => void;
 }
 
-const LANGUAGE_OPTIONS: { value: SubtitleLanguage; label: string }[] = [
-  { value: "urdu", label: "Urdu" },
-  { value: "roman", label: "Roman" },
-  { value: "english", label: "English" },
-];
-
-export function SubtitleBar({
-  subtitles: staticSubtitles,
-  language: controlledLanguage,
-  onLanguageChange,
-}: SubtitleBarProps) {
+export function SubtitleBar({ subtitles: staticSubtitles }: SubtitleBarProps) {
   const liveStatus = useLiveStore((s) => s.status);
   const liveSubtitles = useLiveStore((s) => s.subtitles);
-  const liveLanguage = useLiveStore((s) => s.subtitleLanguage);
-  const setLiveLanguage = useLiveStore((s) => s.setSubtitleLanguage);
-
-  const activeLanguage = controlledLanguage ?? liveLanguage;
   const hasLiveContent = Boolean(
     liveSubtitles.urdu.trim() || liveSubtitles.roman.trim() || liveSubtitles.english.trim(),
   );
   const useLiveText = hasLiveContent || !staticSubtitles || liveStatus !== "idle";
 
   const activeSource = useLiveText ? liveSubtitles : staticSubtitles;
-  const rawText = activeSource?.[activeLanguage]?.trim() || "";
+  const rawText = activeSource?.english?.trim() || liveSubtitles.urdu.trim() || "";
 
   let displayText = rawText;
   if (!displayText && useLiveText) {
-    if (activeLanguage === "roman" && liveSubtitles.urdu.trim()) {
-      displayText = liveSubtitles.urdu.trim();
-    } else if (activeLanguage === "english" && liveSubtitles.urdu.trim()) {
-      displayText = liveSubtitles.roman.trim() || liveSubtitles.urdu.trim();
-    } else if (liveStatus === "listening") {
-      displayText = "Sun raha hoon — poochhein...";
+    if (liveStatus === "listening") {
+      displayText = "I’m listening. Ask me anything about this problem.";
     } else if (liveStatus === "thinking") {
-      displayText = "Soch raha hoon...";
+      displayText = "Thinking through the next step…";
     } else {
-      displayText = "Tap mic to start live voice explanation.";
+      displayText = "Start a voice session for a spoken explanation.";
     }
-  }
-
-  const isUrdu =
-    activeLanguage === "urdu" && Boolean(rawText || !useLiveText || liveSubtitles.urdu);
-
-  function handleSelectLanguage(next: SubtitleLanguage) {
-    setLiveLanguage(next);
-    onLanguageChange?.(next);
   }
 
   return (
@@ -67,44 +40,17 @@ export function SubtitleBar({
     >
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
         <p
-          dir={isUrdu ? "rtl" : "ltr"}
-          lang={isUrdu ? "ur" : "en"}
+          dir="ltr"
+          lang="en"
           data-testid="live-subtitle-text"
-          className={cn(
-            "flex-1 text-[var(--text)]",
-            isUrdu
-              ? "urdu-subtitle text-right text-base sm:text-lg"
-              : "text-sm leading-relaxed sm:text-[15px]",
-          )}
+          className="flex-1 text-sm leading-relaxed text-[var(--text)] sm:text-[15px]"
         >
           {displayText}
         </p>
 
-        <div
-          role="group"
-          aria-label="Subtitle language"
-          className="inline-flex shrink-0 self-end rounded-full border border-[var(--chrome-border)] bg-[var(--chrome)] p-0.5 sm:self-center"
-        >
-          {LANGUAGE_OPTIONS.map((option) => {
-            const active = activeLanguage === option.value;
-            return (
-              <button
-                key={option.value}
-                type="button"
-                onClick={() => handleSelectLanguage(option.value)}
-                aria-pressed={active}
-                className={cn(
-                  "rounded-full px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-lime)]",
-                  active
-                    ? "bg-[var(--accent-lime)] text-[var(--chrome)]"
-                    : "text-[var(--muted-ink)] hover:text-[var(--text)]",
-                )}
-              >
-                {option.label}
-              </button>
-            );
-          })}
-        </div>
+        <span className="shrink-0 self-end rounded-full bg-[#edf4e6] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-[#5d7b46] sm:self-center">
+          English
+        </span>
       </div>
     </div>
   );

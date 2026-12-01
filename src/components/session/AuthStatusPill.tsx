@@ -78,20 +78,21 @@ export function AuthStatusPill({ redirectPath = "/progress" }: { redirectPath?: 
             Sign out
           </button>
         </>
-      ) : (
+      ) : configured ? (
         <button
           type="button"
           onClick={() => void handleGoogleLogin()}
-          title={
-            configured
-              ? "Sign in with Google to sync sessions across devices"
-              : "Running in Guest Mode (localStorage). Set NEXT_PUBLIC_SUPABASE_URL & ANON_KEY for Google OAuth."
-          }
+          title="Sign in to sync your learning across devices"
           className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[var(--chrome-border)] bg-[var(--chrome-2)] px-3.5 text-xs font-semibold text-[var(--text)] transition-colors hover:border-[var(--accent-lime)]/70"
         >
-          <LogIn className="size-3.5 text-[var(--accent-lime)]" aria-hidden="true" />
-          <span>{configured ? "Google Sign In" : "Guest Mode"}</span>
+          <LogIn className="size-3.5 text-[#66864a]" aria-hidden="true" />
+          <span>Sign in</span>
         </button>
+      ) : (
+        <span className="inline-flex h-9 items-center gap-2 rounded-full bg-[#edf4e6] px-3.5 text-xs font-medium text-[#5c7648]">
+          <span className="size-1.5 rounded-full bg-[#85ae5b]" />
+          Guest access
+        </span>
       )}
       {authError && (
         <span role="alert" className="text-[11px] text-[#FCA5A5]">

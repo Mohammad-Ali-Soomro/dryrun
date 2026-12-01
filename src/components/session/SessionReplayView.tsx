@@ -35,7 +35,7 @@ export function SessionReplayView({ sessionId }: SessionReplayViewProps) {
   const [isPlaying, setIsPlaying] = useState(false);
   const [speed, setSpeed] = useState<ReplaySpeed>(1);
   const [currentMs, setCurrentMs] = useState(0);
-  const [subtitleLang, setSubtitleLang] = useState<SubtitleLanguage>("urdu");
+  const [subtitleLang, setSubtitleLang] = useState<SubtitleLanguage>("english");
 
   const lastTickRef = useRef<number | null>(null);
 

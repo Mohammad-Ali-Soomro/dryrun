@@ -2,32 +2,30 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Clock, History, ListChecks, Settings } from "lucide-react";
+import { ArrowLeft, Check, ChevronDown, MessageCircle, Sparkles } from "lucide-react";
 import { Board } from "@/components/board/Board";
 import { PenToolbar } from "@/components/board/PenToolbar";
 import { TypedAnswerBox } from "@/components/board/TypedAnswerBox";
+import { ErrorRecoveryBanner } from "@/components/session/ErrorRecoveryBanner";
+import { FeedbackSheet } from "@/components/session/FeedbackSheet";
+import { SubtitleBar } from "@/components/session/SubtitleBar";
+import { VoiceDock } from "@/components/session/VoiceDock";
 import type { BoardOp } from "@/lib/board/ops";
-import type { PracticeTryFrequency } from "@/lib/exam/practice-machine";
-import { getSharedLiveSession } from "@/lib/live/LiveSession";
 import {
   continuePracticeLoop,
   openPracticeTryStep,
   requestPracticeHint,
   revealPracticeStep,
 } from "@/lib/live/practice-actions";
+import { getSharedLiveSession } from "@/lib/live/LiveSession";
 import type { SessionContextPayload } from "@/lib/live/prompt";
 import type { TimelineBoardOp, TimelineTranscriptItem } from "@/lib/supabase/types";
+import type { SessionMockData, SubtitleLanguage } from "@/lib/curriculum/mock-data";
 import { useBoardStore } from "@/store/board-store";
-import { useLiveStore } from "@/store/live-store";
 import { flushPendingSessionSave, scheduleIncrementalSessionSave } from "@/store/persistence-store";
 import { useSessionStore } from "@/store/session-store";
 import { useStrokeStore } from "@/store/stroke-store";
-import { VoiceDock } from "@/components/session/VoiceDock";
-import { ErrorRecoveryBanner } from "@/components/session/ErrorRecoveryBanner";
-import { SubtitleBar } from "@/components/session/SubtitleBar";
-import { StepsDrawer } from "@/components/session/StepsDrawer";
-import { FeedbackSheet } from "@/components/session/FeedbackSheet";
-import type { SessionMockData, SubtitleLanguage, VoiceStatus } from "@/lib/curriculum/mock-data";
+import { useLiveStore } from "@/store/live-store";
 
 interface SessionShellProps {
   session: SessionMockData;
@@ -35,42 +33,35 @@ interface SessionShellProps {
   initialSessionContext?: SessionContextPayload;
 }
 
-const VOICE_STATUS_ORDER: VoiceStatus[] = ["Listening", "Ustad is speaking", "Your turn"];
+type MobilePanel = "board" | "tutor";
 
 export function SessionShell({
   session,
   initialBoardOps,
   initialSessionContext,
 }: SessionShellProps) {
-  const [voiceStatus, setVoiceStatus] = useState<VoiceStatus>("Listening");
-  const [subtitleLang, setSubtitleLang] = useState<SubtitleLanguage>("urdu");
-  const [desktopDrawerOpen, setDesktopDrawerOpen] = useState(true);
-  const [overlayStepsOpen, setOverlayStepsOpen] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  const [feedbackVariant, setFeedbackVariant] = useState<"correct" | "wrong" | null>(null);
+  const subtitleLang: SubtitleLanguage = "english";
+  const [mobilePanel, setMobilePanel] = useState<MobilePanel>("board");
   const typedFallbackOpen = useStrokeStore((s) => s.typedFallbackOpen);
-
   const practicePhase = useSessionStore((s) => s.phase);
-  const hintLevel = useSessionStore((s) => s.hintLevel);
   const activeHintText = useSessionStore((s) => s.activeHintText);
   const lastVerifyResult = useSessionStore((s) => s.lastVerifyResult);
   const expectedStep = useSessionStore((s) => s.expectedStep);
-  const practiceSettings = useSessionStore((s) => s.settings);
-  const overallScore = useSessionStore((s) => s.overallScore);
-  const totalAttempts = useSessionStore((s) => s.totalAttempts);
-  const totalHints = useSessionStore((s) => s.totalHints);
-  const setTryFrequency = useSessionStore((s) => s.setTryFrequency);
-  const setWatchOnly = useSessionStore((s) => s.setWatchOnly);
-
   const boardOps = useBoardStore((s) => s.ops);
   const liveSubtitles = useLiveStore((s) => s.subtitles);
+  const transcriptHistory = useLiveStore((s) => s.transcriptHistory);
+  const userTranscript = useLiveStore((s) => s.userTranscript);
+  const modelTranscript = useLiveStore((s) => s.modelTranscript);
+  const liveStatus = useLiveStore((s) => s.status);
+  const activeTryPrompt = useLiveStore((s) => s.activeTryPrompt);
   const sessionStartedAtRef = useRef<number>(Date.now());
   const sessionCreatedIsoRef = useRef<string>(new Date().toISOString());
   const timelineOpsRef = useRef<TimelineBoardOp[]>([]);
   const timelineTranscriptRef = useRef<TimelineTranscriptItem[]>([]);
+  const transcriptEndRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    if (initialBoardOps && initialBoardOps.length > 0) {
+    if (initialBoardOps?.length) {
       useBoardStore.getState().applyInstant(initialBoardOps);
     }
     if (initialSessionContext) {
@@ -91,18 +82,6 @@ export function SessionShell({
   }, [session.id, initialBoardOps, initialSessionContext]);
 
   useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        setSettingsOpen(false);
-        setOverlayStepsOpen(false);
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
-
-  // Incremental 3s autosave of board ops & timestamped subtitles (flushes on close/unmount)
-  useEffect(() => {
     const now = Date.now();
     const seenIds = new Set(timelineOpsRef.current.map((item) => item.op.id));
     let changed = false;
@@ -115,16 +94,16 @@ export function SessionShell({
       }
     });
 
-    const urdu = liveSubtitles.urdu.trim();
+    const caption = liveSubtitles.english.trim() || liveSubtitles.urdu.trim();
     const lastSub = timelineTranscriptRef.current.at(-1);
-    if (urdu && urdu !== lastSub?.urdu) {
+    if (caption && caption !== lastSub?.english) {
       timelineTranscriptRef.current.push({
         id: `sub-${timelineTranscriptRef.current.length + 1}`,
         tMs: Math.max(0, now - sessionStartedAtRef.current),
         role: "model",
-        urdu,
-        roman: liveSubtitles.roman || undefined,
-        english: liveSubtitles.english || undefined,
+        urdu: caption,
+        roman: caption,
+        english: caption,
       });
       changed = true;
     }
@@ -144,7 +123,7 @@ export function SessionShell({
         boardOps: timelineOpsRef.current,
         transcript: timelineTranscriptRef.current,
         mode: session.mode,
-        score: overallScore > 0 ? overallScore : null,
+        score: null,
         durationSeconds,
         createdAt: sessionCreatedIsoRef.current,
         updatedAt: new Date().toISOString(),
@@ -153,16 +132,18 @@ export function SessionShell({
     }
   }, [
     boardOps,
-    liveSubtitles.urdu,
-    liveSubtitles.roman,
     liveSubtitles.english,
+    liveSubtitles.urdu,
     session.id,
     session.title,
     session.course,
     session.mode,
-    overallScore,
     initialSessionContext,
   ]);
+
+  useEffect(() => {
+    transcriptEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+  }, [transcriptHistory, userTranscript, modelTranscript]);
 
   useEffect(() => {
     const handleFlush = () => flushPendingSessionSave();
@@ -179,317 +160,252 @@ export function SessionShell({
   }, []);
 
   const activeFeedbackVariant: "correct" | "wrong" | null =
-    feedbackVariant ??
-    (practicePhase === "FEEDBACK" && lastVerifyResult?.verdict === "correct"
+    practicePhase === "FEEDBACK" && lastVerifyResult?.verdict === "correct"
       ? "correct"
       : practicePhase === "REVEAL"
         ? "correct"
-        : null);
+        : practicePhase === "FEEDBACK" && lastVerifyResult?.verdict === "incorrect"
+          ? "wrong"
+          : null;
 
-  function cycleVoiceStatus() {
-    setVoiceStatus((current) => {
-      const idx = VOICE_STATUS_ORDER.indexOf(current);
-      return VOICE_STATUS_ORDER[(idx + 1) % VOICE_STATUS_ORDER.length] ?? "Listening";
-    });
-  }
+  const statusLabel: Record<typeof liveStatus, string> = {
+    idle: "Ready when you are",
+    connecting: "Connecting to your tutor…",
+    listening: "Listening to you",
+    thinking: "Working through your question…",
+    speaking: "Explaining the current step",
+    error: "Voice paused · you can keep typing",
+  };
 
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-[var(--chrome)] text-[var(--text)]">
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-full focus:bg-[var(--accent-lime)] focus:px-4 focus:py-2 focus:text-xs focus:font-semibold focus:text-[var(--chrome)]"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-full focus:bg-[var(--accent-lime)] focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-[#24331d]"
       >
         Skip to whiteboard
       </a>
-      {/* Top Bar */}
-      <header className="relative z-30 shrink-0 border-b border-[var(--chrome-border)] bg-[var(--chrome)] px-3 py-2 sm:flex sm:h-14 sm:items-center sm:justify-between sm:px-5 sm:py-0">
-        <div className="flex items-center justify-between gap-2 sm:min-w-0 sm:flex-1">
-          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-            <Link
-              href="/"
-              aria-label="Back to home"
-              className="flex size-9 shrink-0 items-center justify-center rounded-full border border-[var(--chrome-border)] bg-[var(--chrome-2)] text-[var(--text)] transition-colors hover:border-[var(--accent-lime)]/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-lime)]"
-            >
-              <ArrowLeft className="size-4" aria-hidden="true" />
-            </Link>
 
-            <span className="hidden shrink-0 rounded-full bg-[var(--accent-lime)]/15 px-2.5 py-0.5 font-mono text-xs font-semibold text-[var(--accent-lime)] sm:inline-flex">
+      <header className="z-20 shrink-0 border-b border-[var(--chrome-border)] bg-white/95 backdrop-blur">
+        <div className="mx-auto flex h-[62px] max-w-[1680px] items-center gap-3 px-3 sm:px-5">
+          <Link
+            href="/"
+            aria-label="Back to DryRun home"
+            className="flex size-9 shrink-0 items-center justify-center rounded-full border border-[var(--chrome-border)] text-[var(--muted-ink)] transition hover:bg-[var(--chrome)] hover:text-[var(--text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6d934c]"
+          >
+            <ArrowLeft className="size-4" />
+          </Link>
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-2 text-[10px] font-medium uppercase tracking-[0.13em] text-[#788579]">
               {session.course}
-            </span>
-            <h1 className="truncate text-sm font-semibold text-[var(--text)] sm:text-base">
+              <span className="text-[#c2c9c0]">/</span>Learning room
+            </div>
+            <h1 className="truncate text-sm font-semibold text-[#27342a] sm:text-[15px]">
               {session.title}
             </h1>
           </div>
-
-          <div className="flex shrink-0 items-center gap-1.5 sm:hidden">
-            <button
-              type="button"
-              onClick={() => setOverlayStepsOpen(true)}
-              aria-label="Open steps sheet"
-              className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[var(--chrome-border)] bg-[var(--chrome-2)] px-3 text-xs font-semibold text-[var(--text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-lime)]"
-            >
-              <ListChecks className="size-3.5 text-[var(--accent-lime)]" aria-hidden="true" />
-              Steps
-            </button>
-          </div>
-        </div>
-
-        {/* Mobile second row for course, step counter, timer & settings; inline on sm+ */}
-        <div className="mt-2 flex items-center justify-between gap-2 sm:mt-0 sm:shrink-0 sm:justify-end">
-          <div className="flex items-center gap-1.5">
-            <span className="rounded-full bg-[var(--accent-lime)]/15 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-[var(--accent-lime)] sm:hidden">
-              {session.course}
-            </span>
-            <span
-              aria-label={`Step ${session.currentStep} of ${session.totalSteps}`}
-              className="rounded-full border border-[var(--chrome-border)] bg-[var(--chrome-2)] px-2.5 py-1 font-mono text-xs font-medium text-[var(--text)] sm:px-3"
-            >
+          <div className="hidden w-36 items-center gap-2 sm:flex">
+            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[#e9eee6]">
+              <div
+                className="h-full rounded-full bg-[#91b85e]"
+                style={{
+                  width: `${Math.min(100, (session.currentStep / Math.max(1, session.totalSteps)) * 100)}%`,
+                }}
+              />
+            </div>
+            <span className="font-mono text-[10px] text-[#718073]">
               {session.currentStep}/{session.totalSteps}
             </span>
-            <span
-              aria-label="Exam timer"
-              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--chrome-border)] bg-[var(--chrome-2)] px-2.5 py-1 font-mono text-xs text-[#A0A8B8] sm:px-3"
-            >
-              <Clock className="size-3.5 text-[var(--accent-lime)]" aria-hidden="true" />
-              {session.examTimerLabel}
-            </span>
           </div>
-
-          <div className="flex items-center gap-2">
-            <Link
-              href={`/session/${session.id}/replay`}
-              aria-label="Replay session"
-              className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[var(--chrome-border)] bg-[var(--chrome-2)] px-3 text-xs font-semibold text-[var(--text)] transition-colors hover:border-[var(--accent-lime)]/70"
-            >
-              <History className="size-3.5 text-[var(--accent-lime)]" aria-hidden="true" />
-              <span className="hidden sm:inline">Replay</span>
-            </Link>
-
-            <button
-              type="button"
-              onClick={() => setOverlayStepsOpen(true)}
-              aria-label="Open steps drawer"
-              className="hidden h-9 items-center gap-1.5 rounded-full border border-[var(--chrome-border)] bg-[var(--chrome-2)] px-3 text-xs font-semibold text-[var(--text)] md:inline-flex lg:hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-lime)]"
-            >
-              <ListChecks className="size-3.5 text-[var(--accent-lime)]" aria-hidden="true" />
-              Steps
-            </button>
-
-            <div className="relative">
-              <button
-                type="button"
-                onClick={() => setSettingsOpen((prev) => !prev)}
-                aria-label="Session settings"
-                aria-expanded={settingsOpen}
-                className="flex size-9 items-center justify-center rounded-full border border-[var(--chrome-border)] bg-[var(--chrome-2)] text-[var(--text)] transition-colors hover:border-[var(--accent-lime)]/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-lime)]"
-              >
-                <Settings className="size-4" aria-hidden="true" />
-              </button>
-
-              {settingsOpen && (
-                <div
-                  role="dialog"
-                  aria-label="Session practice settings"
-                  className="absolute top-11 right-0 z-40 w-72 rounded-[14px] border border-[var(--chrome-border)] bg-[var(--chrome-2)] p-3.5 text-xs shadow-xl"
-                >
-                  <div className="flex items-center justify-between">
-                    <p className="font-semibold text-[var(--text)]">Practice Settings</p>
-                    <span className="rounded-full border border-[var(--chrome-border)] bg-[var(--chrome)] px-2 py-0.5 font-mono text-[10px] text-[var(--accent-lime)]">
-                      {practicePhase}
-                      {hintLevel > 0 ? ` L${hintLevel}` : ""}
-                    </span>
-                  </div>
-
-                  <label className="mt-2.5 block">
-                    <span className="text-[11px] font-medium text-[#A0A8B8]">Try frequency</span>
-                    <select
-                      value={practiceSettings.tryFrequency}
-                      onChange={(e) => setTryFrequency(e.target.value as PracticeTryFrequency)}
-                      className="mt-1 w-full rounded-[10px] border border-[var(--chrome-border)] bg-[var(--chrome)] px-2.5 py-1.5 text-xs text-[var(--text)] focus:border-[var(--accent-lime)] focus:outline-none"
-                    >
-                      <option value="every_step">Every step</option>
-                      <option value="every_2_steps">Every 2 steps</option>
-                      <option value="key_steps">Only key steps</option>
-                      <option value="watch_only">Watch-only (no try steps)</option>
-                    </select>
-                  </label>
-
-                  <label className="mt-2.5 inline-flex cursor-pointer items-center gap-2 text-[11px] text-[#A0A8B8]">
-                    <input
-                      type="checkbox"
-                      checked={practiceSettings.watchOnly}
-                      onChange={(e) => setWatchOnly(e.target.checked)}
-                      className="accent-[var(--accent-lime)]"
-                    />
-                    Watch-only mode (skip interactive prompts)
-                  </label>
-
-                  <div className="mt-3 grid grid-cols-3 gap-1.5 rounded-[10px] border border-[var(--chrome-border)] bg-[var(--chrome)] p-2 text-center">
-                    <div>
-                      <div className="text-[10px] text-[#A0A8B8]">Score</div>
-                      <div className="font-mono font-semibold text-[var(--accent-lime)]">
-                        {overallScore}%
-                      </div>
-                    </div>
-                    <div>
-                      <div className="text-[10px] text-[#A0A8B8]">Tries</div>
-                      <div className="font-mono font-semibold text-[var(--text)]">
-                        {totalAttempts}
-                      </div>
-                    </div>
-                    <div>
-                      <div className="text-[10px] text-[#A0A8B8]">Hints</div>
-                      <div className="font-mono font-semibold text-[var(--text)]">{totalHints}</div>
-                    </div>
-                  </div>
-
-                  <div className="mt-3 flex flex-col gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        openPracticeTryStep({
-                          stepId: `step-${session.currentStep}`,
-                          prompt:
-                            session.steps[session.currentStep - 1]?.label ??
-                            "Write the next relaxation step on the paper.",
-                          expectedStep: "dist[B] = 2",
-                        });
-                        setSettingsOpen(false);
-                      }}
-                      className="rounded-full bg-[var(--accent-lime)] px-3 py-1.5 text-left font-semibold text-[var(--chrome)]"
-                    >
-                      Open Practice Try Zone
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setFeedbackVariant("correct");
-                        setSettingsOpen(false);
-                      }}
-                      className="rounded-full border border-[var(--correct)]/60 px-3 py-1.5 text-left font-medium text-[#86EFAC] hover:bg-[var(--correct)]/15"
-                    >
-                      Preview Correct Feedback
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setFeedbackVariant("wrong");
-                        setSettingsOpen(false);
-                      }}
-                      className="rounded-full border border-[var(--wrong)]/60 px-3 py-1.5 text-left font-medium text-[#FCA5A5] hover:bg-[var(--wrong)]/15"
-                    >
-                      Preview Wrong Feedback
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
+          <span className="hidden items-center gap-1.5 rounded-full bg-[#edf4e6] px-2.5 py-1 text-[10px] font-medium text-[#638047] md:inline-flex">
+            <Sparkles className="size-3" /> Guided session
+          </span>
         </div>
       </header>
 
-      {/* Main Workspace */}
-      <div className="relative flex min-h-0 flex-1 overflow-hidden">
-        <PenToolbar />
-
-        {/* Center canvas column (paper board + centered subtitle & voice dock) */}
-        <div className="relative flex min-w-0 flex-1 flex-col">
-          <main
-            id="main-content"
-            tabIndex={-1}
-            className="flex-1 overflow-y-auto px-2 pt-3 pb-48 focus:outline-none sm:px-6 sm:pt-6 sm:pb-44 md:pl-20 lg:px-8"
-          >
-            <Board connectStore />
-          </main>
-
-          {activeFeedbackVariant === null && (
-            <div className="pointer-events-none absolute inset-x-0 bottom-3 z-20 flex flex-col items-center gap-2 px-3 sm:bottom-5">
-              <div className="pointer-events-auto w-full max-w-2xl">
-                <ErrorRecoveryBanner />
-              </div>
-              {typedFallbackOpen && (
-                <div className="pointer-events-auto w-full max-w-2xl">
-                  <TypedAnswerBox />
-                </div>
-              )}
-              <div className="pointer-events-auto w-full max-w-2xl">
-                <SubtitleBar
-                  subtitles={session.subtitles}
-                  language={subtitleLang}
-                  onLanguageChange={setSubtitleLang}
-                />
-              </div>
-              <div className="pointer-events-auto w-full max-w-2xl">
-                <VoiceDock status={voiceStatus} onCycleStatus={cycleVoiceStatus} />
-              </div>
-            </div>
-          )}
+      <div className="mx-auto flex min-h-0 w-full max-w-[1680px] flex-1 flex-col px-2 pb-2 pt-2 sm:px-4 sm:pb-4 sm:pt-3">
+        <div className="mb-2 grid h-10 shrink-0 grid-cols-2 rounded-full border border-[var(--chrome-border)] bg-white p-1 lg:hidden">
+          {(["board", "tutor"] as const).map((panel) => (
+            <button
+              key={panel}
+              type="button"
+              onClick={() => setMobilePanel(panel)}
+              aria-pressed={mobilePanel === panel}
+              className={`rounded-full text-xs font-semibold capitalize transition ${mobilePanel === panel ? "bg-[#eaf2e1] text-[#48653a]" : "text-[#778478]"}`}
+            >
+              {panel === "board" ? "Whiteboard" : "Tutor chat"}
+            </button>
+          ))}
         </div>
 
-        {/* Right Steps drawer (docked on lg+, modal sheet/overlay on < lg) */}
-        <StepsDrawer
-          steps={session.steps}
-          desktopOpen={desktopDrawerOpen}
-          onToggleDesktop={() => setDesktopDrawerOpen((prev) => !prev)}
-          overlayOpen={overlayStepsOpen}
-          onCloseOverlay={() => setOverlayStepsOpen(false)}
-          onHint={() => {
-            if (practicePhase !== "TEACHING") {
-              requestPracticeHint();
-            }
-            setVoiceStatus("Ustad is speaking");
-            setOverlayStepsOpen(false);
-          }}
-          onShowStep={() => {
-            if (practicePhase !== "TEACHING") {
-              revealPracticeStep();
-            } else {
-              setFeedbackVariant("correct");
-            }
-            setOverlayStepsOpen(false);
-          }}
-          onPreviewFeedback={(variant) => {
-            setFeedbackVariant(variant);
-            setOverlayStepsOpen(false);
-          }}
-        />
+        <div className="grid min-h-0 flex-1 gap-3 lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_400px]">
+          <section
+            className={`${mobilePanel === "board" ? "flex" : "hidden"} min-h-0 flex-col overflow-hidden rounded-2xl border border-[var(--chrome-border)] bg-[#eef1eb] lg:flex`}
+          >
+            <div className="flex min-h-0 flex-1">
+              <PenToolbar />
+              <main
+                id="main-content"
+                tabIndex={-1}
+                className="min-h-0 flex-1 overflow-auto px-2 py-3 focus:outline-none sm:px-5 sm:py-5"
+              >
+                <Board connectStore className="min-h-[720px] sm:min-h-[840px]" />
+              </main>
+            </div>
+            <div className="flex shrink-0 items-center justify-between gap-2 border-t border-[#dfe5dc] bg-white px-3 py-2 sm:px-4">
+              <span className="min-w-0 truncate text-[11px] text-[#7b877c]">
+                Use your finger, mouse, or stylus to write on the board
+              </span>
+              <button
+                type="button"
+                onClick={() => setMobilePanel("tutor")}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#edf4e6] px-3 py-1.5 text-[11px] font-semibold text-[#55773c] lg:hidden"
+              >
+                <MessageCircle className="size-3.5" /> Ask tutor
+              </button>
+            </div>
+          </section>
+
+          <aside
+            className={`${mobilePanel === "tutor" ? "flex" : "hidden"} min-h-0 flex-col overflow-hidden rounded-2xl border border-[var(--chrome-border)] bg-white lg:flex`}
+            aria-label="Tutor conversation"
+          >
+            <div className="flex shrink-0 items-center gap-3 border-b border-[#e9ede7] px-4 py-3.5">
+              <div className="flex size-9 items-center justify-center rounded-full bg-[#edf4e6] text-[#5f8143]">
+                <Sparkles className="size-4" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <h2 className="text-sm font-semibold text-[#2c3b2f]">Your tutor</h2>
+                <p aria-live="polite" className="mt-0.5 truncate text-[11px] text-[#829084]">
+                  {statusLabel[liveStatus]}
+                </p>
+              </div>
+              <div className="flex items-center gap-1 rounded-full bg-[#f4f6f1] px-2.5 py-1 text-[10px] font-medium text-[#708070]">
+                English <span className="size-1.5 rounded-full bg-[#83ad58]" />
+              </div>
+            </div>
+
+            <div
+              className="min-h-0 flex-1 space-y-3 overflow-y-auto bg-[#fbfcfa] px-3 py-4 sm:px-4"
+              aria-live="polite"
+            >
+              {transcriptHistory.length === 0 && !userTranscript && !modelTranscript && (
+                <div className="rounded-2xl rounded-tl-md border border-[#e8ece5] bg-white p-3.5 text-xs leading-6 text-[#5f6f62] shadow-sm">
+                  <p className="font-medium text-[#354638]">Let’s work through this together.</p>
+                  <p className="mt-1">
+                    I’ll explain the idea, write each step on the board, and pause so you can try
+                    the important parts.
+                  </p>
+                </div>
+              )}
+              {transcriptHistory.map((entry) => (
+                <div
+                  key={entry.id}
+                  className={`max-w-[92%] rounded-2xl px-3.5 py-2.5 text-xs leading-5 ${entry.role === "user" ? "ml-auto rounded-tr-md bg-[#e8f0df] text-[#44553f]" : "rounded-tl-md border border-[#e8ece5] bg-white text-[#58675b] shadow-sm"}`}
+                >
+                  {entry.text}
+                </div>
+              ))}
+              {userTranscript && (
+                <div className="ml-auto max-w-[92%] rounded-2xl rounded-tr-md bg-[#e8f0df] px-3.5 py-2.5 text-xs leading-5 text-[#44553f]">
+                  {userTranscript}
+                </div>
+              )}
+              {modelTranscript && (
+                <div className="max-w-[92%] rounded-2xl rounded-tl-md border border-[#e8ece5] bg-white px-3.5 py-2.5 text-xs leading-5 text-[#58675b] shadow-sm">
+                  {modelTranscript}
+                </div>
+              )}
+              <div ref={transcriptEndRef} />
+            </div>
+
+            <details className="group shrink-0 border-t border-[#e9ede7] bg-white">
+              <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 text-xs font-semibold text-[#5e6f60] marker:hidden">
+                <span className="flex size-5 items-center justify-center rounded-full bg-[#eff4e9] font-mono text-[10px] text-[#648247]">
+                  {session.steps.length}
+                </span>
+                Lesson outline
+                <ChevronDown className="ml-auto size-4 transition-transform group-open:rotate-180" />
+              </summary>
+              <ol className="max-h-36 space-y-1.5 overflow-y-auto px-4 pb-3">
+                {session.steps.map((item) => (
+                  <li
+                    key={item.number}
+                    className="flex items-start gap-2 text-[11px] leading-5 text-[#718073]"
+                  >
+                    <span
+                      className={`mt-1 flex size-4 shrink-0 items-center justify-center rounded-full font-mono text-[9px] ${item.status === "active" ? "bg-[#e8f0df] text-[#52703e]" : "bg-[#f1f3ef] text-[#889288]"}`}
+                    >
+                      {item.status === "done" ? <Check className="size-2.5" /> : item.number}
+                    </span>
+                    <span>{item.label}</span>
+                  </li>
+                ))}
+              </ol>
+            </details>
+
+            {activeFeedbackVariant === null && (
+              <div className="shrink-0 space-y-2 border-t border-[#e9ede7] bg-white p-3 sm:p-4">
+                <ErrorRecoveryBanner />
+                {typedFallbackOpen && <TypedAnswerBox />}
+                <SubtitleBar subtitles={session.subtitles} language={subtitleLang} />
+                <VoiceDock />
+                {practicePhase !== "TEACHING" && activeTryPrompt && expectedStep && (
+                  <div className="flex items-center justify-between gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => requestPracticeHint()}
+                      className="rounded-full px-3 py-1.5 text-[11px] font-semibold text-[#657a5d] transition hover:bg-[#f2f5ef]"
+                    >
+                      Give me a hint
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        openPracticeTryStep({
+                          stepId: `step-${session.currentStep}`,
+                          prompt: activeTryPrompt,
+                          expectedStep,
+                        })
+                      }
+                      className="rounded-full px-3 py-1.5 text-[11px] font-semibold text-[#657a5d] transition hover:bg-[#f2f5ef]"
+                    >
+                      Try a step
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => revealPracticeStep()}
+                      className="rounded-full px-3 py-1.5 text-[11px] font-semibold text-[#657a5d] transition hover:bg-[#f2f5ef]"
+                    >
+                      Show me
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+          </aside>
+        </div>
       </div>
 
-      {/* Duolingo-style Feedback Bottom Sheet */}
       <FeedbackSheet
         variant={activeFeedbackVariant}
         title={
-          feedbackVariant === "wrong"
-            ? session.feedbackPreview.wrong.title
-            : practicePhase === "REVEAL"
-              ? "Step revealed"
-              : practicePhase === "FEEDBACK"
-                ? "Shabash! Step verified"
-                : session.feedbackPreview.correct.title
+          practicePhase === "REVEAL"
+            ? "Step revealed"
+            : activeFeedbackVariant === "wrong"
+              ? "Let’s try another way"
+              : "That’s correct"
         }
         message={
-          feedbackVariant === "wrong"
-            ? (activeHintText ?? session.feedbackPreview.wrong.message)
+          activeFeedbackVariant === "wrong"
+            ? (activeHintText ?? lastVerifyResult?.whatsWrong ?? "Check the values and try again.")
             : practicePhase === "REVEAL"
-              ? (expectedStep ?? lastVerifyResult?.nextStep ?? "Correct step written in green.")
-              : practicePhase === "FEEDBACK"
-                ? (lastVerifyResult?.nextStep ?? session.feedbackPreview.correct.message)
-                : session.feedbackPreview.correct.message
+              ? (expectedStep ?? lastVerifyResult?.nextStep ?? "The correct step is on the board.")
+              : (lastVerifyResult?.nextStep ?? "Nice work. You’re ready for the next step.")
         }
-        urduNote={
-          feedbackVariant === "wrong"
-            ? session.feedbackPreview.wrong.urduNote
-            : practicePhase === "REVEAL"
-              ? "سہی step سبز رنگ میں لکھ دیا گیا ہے — آگے بڑھیں۔"
-              : practicePhase === "FEEDBACK"
-                ? "بہت خوب! اگلے step پر چلتے ہیں۔"
-                : session.feedbackPreview.correct.urduNote
-        }
+        urduNote=""
         onContinue={() => {
-          setFeedbackVariant(null);
-          if (practicePhase === "FEEDBACK" || practicePhase === "REVEAL") {
-            continuePracticeLoop();
-          }
+          if (practicePhase === "FEEDBACK" || practicePhase === "REVEAL") continuePracticeLoop();
         }}
       />
     </div>

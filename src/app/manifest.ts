@@ -2,14 +2,14 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "DryRun — Urdu AI Tutor & Exam Whiteboard",
+    name: "DryRun — AI exam tutor",
     short_name: "DryRun",
     description:
-      "AI tutor that speaks Pakistani Urdu with English CS terms while dry-running algorithms step by step on a shared paper whiteboard.",
+      "An AI exam tutor that explains course material on a shared whiteboard and helps you solve the next step.",
     start_url: "/",
     display: "standalone",
-    background_color: "#0F1115",
-    theme_color: "#0F1115",
+    background_color: "#f8faf6",
+    theme_color: "#f8faf6",
     orientation: "any",
     categories: ["education", "productivity"],
     icons: [

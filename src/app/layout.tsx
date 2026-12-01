@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Caveat, Inter, JetBrains_Mono, Noto_Nastaliq_Urdu } from "next/font/google";
+import { Caveat, Inter, JetBrains_Mono } from "next/font/google";
 import { MotionRoot } from "@/components/ui/MotionRoot";
 import { PwaRegistrar } from "@/components/ui/PwaRegistrar";
 import "./globals.css";
@@ -23,17 +23,10 @@ const caveat = Caveat({
   display: "swap",
 });
 
-const notoNastaliqUrdu = Noto_Nastaliq_Urdu({
-  subsets: ["arabic"],
-  weight: ["400", "500", "600", "700"],
-  variable: "--font-nastaliq-urdu",
-  display: "swap",
-});
-
 export const metadata: Metadata = {
-  title: "DryRun — Urdu AI Tutor & Exam Whiteboard",
+  title: "DryRun — Learn it. Work it out.",
   description:
-    "Exam-focused AI tutor for CS and AI undergraduates. Speaks Pakistani Urdu with English technical terms while writing step by step on a shared paper board.",
+    "Learn challenging CS and AI topics with an AI tutor that explains each idea, writes it out on a shared whiteboard, and helps you solve the next step.",
   manifest: "/manifest.webmanifest",
   appleWebApp: {
     capable: true,
@@ -52,7 +45,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#0F1115",
+  themeColor: "#f6f8f3",
 };
 
 export default function RootLayout({
@@ -61,11 +54,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html
-      lang="en"
-      className={`${inter.variable} ${jetbrainsMono.variable} ${caveat.variable} ${notoNastaliqUrdu.variable} dark`}
-    >
-      <body className="min-h-screen bg-[var(--chrome)] font-sans text-[var(--text)] antialiased selection:bg-[var(--accent-lime)] selection:text-[var(--chrome)]">
+    <html lang="en" className={`${inter.variable} ${jetbrainsMono.variable} ${caveat.variable}`}>
+      <body className="min-h-screen bg-[var(--chrome)] font-sans text-[var(--text)] antialiased selection:bg-[#d8edb1] selection:text-[#24331d]">
         <MotionRoot>
           {children}
           <PwaRegistrar />

@@ -18,7 +18,7 @@ const MODES: {
   {
     id: "teach",
     title: "Teach me",
-    subtitle: "Guided Urdu dry run",
+    subtitle: "Guided step-by-step lesson",
     description: "Ustad explains step by step on paper, then asks you to fill in the next step.",
     icon: BookOpenCheck,
   },
@@ -33,7 +33,7 @@ const MODES: {
     id: "viva",
     title: "Viva",
     subtitle: "Oral defense drill",
-    description: "Rapid-fire Urdu/English conceptual questioning on complexity and edge cases.",
+    description: "Rapid-fire English questions on complexity and edge cases.",
     icon: Mic,
   },
 ];

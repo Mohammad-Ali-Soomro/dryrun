@@ -6,19 +6,19 @@
 
 :root {
   /* Paper and Ink design tokens */
-  --chrome: #0f1115;
-  --chrome-2: #171a21;
-  --chrome-border: #262b35;
-  --text: #e8eaf0;
-  --muted-ink: #949cad;
-  --accent-lime: #c6f432;
-  --paper: #fbfaf6;
-  --paper-dot: #e6e2d6;
-  --ai-ink: #1f3a8a;
-  --student-ink: #111827;
-  --highlight: #fde68a;
-  --correct: #16a34a;
-  --wrong: #dc2626;
+  --chrome: #f6f8f3;
+  --chrome-2: #ffffff;
+  --chrome-border: #e2e8df;
+  --text: #202a22;
+  --muted-ink: #68766b;
+  --accent-lime: #a9d937;
+  --paper: #fffefa;
+  --paper-dot: #e6e8df;
+  --ai-ink: #496b3c;
+  --student-ink: #1b241e;
+  --highlight: #fff0a6;
+  --correct: #25844b;
+  --wrong: #c74747;
 
   /* Semantic shadcn/Tailwind mappings */
   --background: var(--chrome);
@@ -29,11 +29,11 @@
   --popover-foreground: var(--text);
   --primary: var(--accent-lime);
   --primary-foreground: var(--chrome);
-  --secondary: #1e232d;
+  --secondary: #edf2e9;
   --secondary-foreground: var(--text);
-  --muted: #1e232d;
+  --muted: #edf2e9;
   --muted-foreground: var(--muted-ink);
-  --accent: #222834;
+  --accent: #eaf1e3;
   --accent-foreground: var(--text);
   --destructive: var(--wrong);
   --border: var(--chrome-border);
@@ -99,8 +99,8 @@
   background-image: radial-gradient(var(--paper-dot) 1.25px, transparent 1.25px);
   background-size: 24px 24px;
   box-shadow:
-    0 24px 60px -15px rgba(0, 0, 0, 0.7),
-    0 6px 20px -4px rgba(0, 0, 0, 0.45);
+    0 24px 60px -20px rgba(43, 62, 43, 0.18),
+    0 6px 20px -4px rgba(43, 62, 43, 0.08);
 }
 
 .urdu-subtitle {

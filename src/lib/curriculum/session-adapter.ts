@@ -195,7 +195,7 @@ export function buildTopicSessionBundle(
     settings: {
       examMode: true,
       tryFrequency: "key_steps",
-      subtitleLanguage: "urdu",
+      subtitleLanguage: "english",
     },
   };
 

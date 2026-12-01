@@ -27,17 +27,56 @@ export const problemSpecSchema = z.object({
 
 export type ProblemSpec = z.infer<typeof problemSpecSchema>;
 
+export const intakeAttachmentSchema = z
+  .object({
+    fileName: z.string().trim().min(1).max(160),
+    mimeType: z.enum([
+      "application/pdf",
+      "image/png",
+      "image/jpeg",
+      "image/webp",
+      "text/plain",
+      "text/markdown",
+      "text/csv",
+    ]),
+    base64: z.string().trim().optional(),
+    text: z.string().max(250_000).optional(),
+  })
+  .refine((file) => Boolean(file.base64 || file.text), {
+    message: "Each attachment needs readable content.",
+  });
+
 export const intakeRequestSchema = z
   .object({
-    text: z.string().trim().optional(),
+    text: z.string().trim().max(12_000).optional(),
     imageBase64: z.string().trim().optional(),
     imageMimeType: z.enum(["image/png", "image/jpeg", "image/webp"]).default("image/png"),
+    attachments: z.array(intakeAttachmentSchema).max(6).optional(),
   })
-  .refine((data) => Boolean(data.text || data.imageBase64), {
-    message: "Provide either problem text or an image.",
+  .refine((data) => Boolean(data.text || data.imageBase64 || data.attachments?.length), {
+    message: "Add a question or at least one course file.",
   });
 
 export type IntakeRequest = z.infer<typeof intakeRequestSchema>;
+
+export const studyPlanTopicSchema = z.object({
+  id: z.string().min(1),
+  title: z.string().min(1),
+  overview: z.string().min(1),
+  examPriority: z.enum(["high", "medium", "low"]),
+  reason: z.string().min(1),
+  learningGoals: z.array(z.string().min(1)).min(1).max(5),
+  estimatedMinutes: z.number().int().min(5).max(180),
+});
+
+export const studyPlanSchema = z.object({
+  title: z.string().min(1),
+  sourceSummary: z.string().min(1),
+  topics: z.array(studyPlanTopicSchema).min(1).max(12),
+});
+
+export type StudyPlanTopic = z.infer<typeof studyPlanTopicSchema>;
+export type StudyPlan = z.infer<typeof studyPlanSchema>;
 
 export const lessonPlanStepSchema = z.object({
   id: z.string().min(1),

@@ -54,7 +54,7 @@ import {
   tickExamTimer,
   type ExamTimerState,
 } from "@/lib/exam/timer";
-import type { LessonPlan, ProblemSpec } from "@/lib/gemini/schemas";
+import type { LessonPlan, ProblemSpec, StudyPlan, StudyPlanTopic } from "@/lib/gemini/schemas";
 import { getSharedLiveSession } from "@/lib/live/LiveSession";
 import { getSharedPacedBoard } from "@/lib/live/paced-board";
 import { frameToBoardOps, traceInitToBoardOps } from "@/lib/trace/board-bridge";
@@ -140,6 +140,29 @@ const DEFAULT_DIJKSTRA_EXAM_QUESTION: ExamQuestion = {
   ],
 };
 
+type IntakeFilePayload = {
+  fileName: string;
+  mimeType:
+    | "application/pdf"
+    | "image/png"
+    | "image/jpeg"
+    | "image/webp"
+    | "text/plain"
+    | "text/markdown"
+    | "text/csv";
+  base64?: string;
+  text?: string;
+};
+
+async function fileAsBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error(`Could not read ${file.name}.`));
+    reader.onload = () => resolve(String(reader.result ?? "").split(",")[1] ?? "");
+    reader.readAsDataURL(file);
+  });
+}
+
 const QUICK_TOPICS = [
   "Dijkstra Shortest Path",
   "QuickSort Lomuto Partition",
@@ -159,8 +182,7 @@ const MODE_CARDS: {
     id: "teach",
     title: "Teach me",
     subtitle: "Marks-framed walkthrough",
-    description:
-      "Ustad explains each step by marks ('yeh step 2 marks ka hai') and ends with an exam model answer layout.",
+    description: "The tutor explains each step by marks and ends with an exam-ready answer layout.",
     icon: BookOpenCheck,
   },
   {
@@ -176,7 +198,7 @@ const MODE_CARDS: {
     title: "Viva",
     subtitle: "Oral 0–2 drill",
     description:
-      "Short Urdu oral defense questions (definition, why, compare, complexity) scored 0 to 2 with instant feedback.",
+      "Short English oral defense questions (definition, why, compare, complexity) scored 0 to 2 with instant feedback.",
     icon: Mic,
   },
 ];
@@ -223,9 +245,13 @@ export function ExamWorkspace({
   // Past paper intake controls
   const [pasteText, setPasteText] = useState("");
   const [intakeImageB64, setIntakeImageB64] = useState("");
+  const [hasParsedQuestion, setHasParsedQuestion] = useState(Boolean(initialQuestion));
+  const [studyPlan, setStudyPlan] = useState<StudyPlan | null>(null);
+  const [selectedStudyTopic, setSelectedStudyTopic] = useState<string | null>(null);
   const [intakeMime, setIntakeMime] = useState<"image/png" | "image/jpeg" | "image/webp">(
     "image/png",
   );
+  const [intakeAttachments, setIntakeAttachments] = useState<IntakeFilePayload[]>([]);
 
   // Question bank & selection
   const [questionBank, setQuestionBank] = useState<ExamQuestion[]>(
@@ -245,6 +271,7 @@ export function ExamWorkspace({
   const [teachLostMarksContext, setTeachLostMarksContext] = useState<LostMarkItem[] | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const materialsInputRef = useRef<HTMLInputElement | null>(null);
 
   const attempts = useExamStore((s) => s.attempts);
   const recordMockAttempt = useExamStore((s) => s.recordMockAttempt);
@@ -252,6 +279,10 @@ export function ExamWorkspace({
   const clearAttempts = useExamStore((s) => s.clearAttempts);
 
   const progress = useMemo(() => computeExamProgress(attempts), [attempts]);
+  const tutorTranscript = useLiveStore((s) => s.transcriptHistory);
+  const tutorInputTranscript = useLiveStore((s) => s.userTranscript);
+  const tutorOutputTranscript = useLiveStore((s) => s.modelTranscript);
+  const tutorStatus = useLiveStore((s) => s.status);
   const selectedQuestion = useMemo(
     () => questionBank.find((q) => q.id === selectedQuestionId) ?? questionBank[0]!,
     [questionBank, selectedQuestionId],
@@ -289,6 +320,62 @@ export function ExamWorkspace({
     reader.readAsDataURL(file);
   }
 
+  async function handleCourseFiles(fileList: FileList | null) {
+    if (!fileList?.length) return;
+    setErrorMessage(null);
+    const files = Array.from(fileList);
+    if (intakeAttachments.length + files.length > 6) {
+      setErrorMessage("Add up to six files per lesson.");
+      return;
+    }
+    const existingBytes = intakeAttachments.reduce(
+      (sum, attachment) =>
+        sum +
+        (attachment.text !== undefined
+          ? new TextEncoder().encode(attachment.text).byteLength
+          : Math.floor(((attachment.base64?.length ?? 0) * 3) / 4)),
+      0,
+    );
+    const totalBytes = existingBytes + files.reduce((sum, file) => sum + file.size, 0);
+    if (totalBytes > 20 * 1024 * 1024 || files.some((file) => file.size > 8 * 1024 * 1024)) {
+      setErrorMessage("Keep each file under 8 MB and the total under 20 MB.");
+      return;
+    }
+
+    const mimeByExtension: Record<string, IntakeFilePayload["mimeType"]> = {
+      pdf: "application/pdf",
+      png: "image/png",
+      jpg: "image/jpeg",
+      jpeg: "image/jpeg",
+      webp: "image/webp",
+      txt: "text/plain",
+      md: "text/markdown",
+      csv: "text/csv",
+    };
+
+    try {
+      const loaded = await Promise.all(
+        files.map(async (file): Promise<IntakeFilePayload> => {
+          const extension = file.name.split(".").at(-1)?.toLowerCase() ?? "";
+          const mimeType = mimeByExtension[extension];
+          if (!mimeType) {
+            throw new Error(`${file.name} is not supported yet. Use PDF, image, TXT, MD, or CSV.`);
+          }
+          if (mimeType.startsWith("text/")) {
+            const text = await file.text();
+            if (text.length > 250_000) throw new Error(`${file.name} is too long to attach.`);
+            return { fileName: file.name, mimeType, text };
+          }
+          return { fileName: file.name, mimeType, base64: await fileAsBase64(file) };
+        }),
+      );
+      setIntakeAttachments((current) => [...current, ...loaded]);
+    } catch (err) {
+      setErrorMessage(err instanceof Error ? err.message : "Could not read one of those files.");
+    }
+    if (materialsInputRef.current) materialsInputRef.current.value = "";
+  }
+
   async function handleGenerateQuestions(e: React.FormEvent) {
     e.preventDefault();
     if (!topicInput.trim()) return;
@@ -323,8 +410,8 @@ export function ExamWorkspace({
 
   async function handleParsePastPaper(e: React.FormEvent) {
     e.preventDefault();
-    if (!pasteText.trim() && !intakeImageB64) {
-      setErrorMessage("Paste a past-paper question or upload an image first.");
+    if (!pasteText.trim() && !intakeImageB64 && intakeAttachments.length === 0) {
+      setErrorMessage("Paste a question or add at least one course file first.");
       return;
     }
     setBusyMessage("Parsing past paper via /api/intake...");
@@ -334,8 +421,11 @@ export function ExamWorkspace({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          ...(pasteText.trim() ? { text: pasteText.trim() } : {}),
+          text:
+            pasteText.trim() ||
+            "Use the attached course material to create the first useful exam-preparation lesson. Identify its topic, explain the key idea, and choose a representative question to work through.",
           ...(intakeImageB64 ? { imageBase64: intakeImageB64, imageMimeType: intakeMime } : {}),
+          ...(intakeAttachments.length > 0 ? { attachments: intakeAttachments } : {}),
         }),
       });
       const spec = (await res.json()) as ProblemSpec & { error?: string };
@@ -346,8 +436,79 @@ export function ExamWorkspace({
       setQuestionBank((prev) => [examQ, ...prev]);
       setSelectedQuestionId(examQ.id);
       setSelectedMinutes(examQ.timeLimitMinutes);
+      setHasParsedQuestion(true);
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : "Failed to parse past paper.");
+    } finally {
+      setBusyMessage(null);
+    }
+  }
+
+  async function handleBuildStudyPlan(e: React.FormEvent) {
+    e.preventDefault();
+    if (!pasteText.trim() && intakeAttachments.length === 0) {
+      setErrorMessage("Add a question or at least one course file first.");
+      return;
+    }
+    setBusyMessage("Reading your material and organizing the topics…");
+    setErrorMessage(null);
+    setHasParsedQuestion(false);
+    try {
+      const res = await fetch("/api/study-plan", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          text: pasteText.trim() || "Create an exam study plan from the attached course material.",
+          ...(intakeAttachments.length > 0 ? { attachments: intakeAttachments } : {}),
+        }),
+      });
+      const payload = (await res.json()) as StudyPlan & { error?: string };
+      if (!res.ok) throw new Error(payload.error || `Study plan failed (${res.status}).`);
+      setStudyPlan(payload);
+      setSelectedStudyTopic(null);
+    } catch (err) {
+      setErrorMessage(err instanceof Error ? err.message : "Could not create a study plan.");
+    } finally {
+      setBusyMessage(null);
+    }
+  }
+
+  async function handleStartStudyTopic(topic: StudyPlanTopic) {
+    setBusyMessage(`Preparing ${topic.title}…`);
+    setErrorMessage(null);
+    setSelectedStudyTopic(topic.id);
+    setHasParsedQuestion(false);
+    try {
+      const prompt = [
+        pasteText.trim(),
+        `Create one clear, representative exam-style problem for this study-plan topic: ${topic.title}.`,
+        `Use these learning goals: ${topic.learningGoals.join("; ")}. Keep the problem grounded in the supplied materials.`,
+      ]
+        .filter(Boolean)
+        .join("\n\n");
+      const res = await fetch("/api/intake", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          text: prompt,
+          ...(intakeAttachments.length > 0 ? { attachments: intakeAttachments } : {}),
+        }),
+      });
+      const spec = (await res.json()) as ProblemSpec & { error?: string };
+      if (!res.ok) throw new Error(spec.error || `Lesson setup failed (${res.status}).`);
+      const examQuestion = problemSpecToExamQuestion(spec, selectedMarks);
+      setQuestionBank((previous) => [examQuestion, ...previous]);
+      setSelectedQuestionId(examQuestion.id);
+      setSelectedMinutes(examQuestion.timeLimitMinutes);
+      setHasParsedQuestion(true);
+      requestAnimationFrame(() =>
+        document
+          .getElementById("lesson-ready")
+          ?.scrollIntoView({ behavior: "smooth", block: "center" }),
+      );
+    } catch (err) {
+      setErrorMessage(err instanceof Error ? err.message : "Could not prepare this topic.");
+      setSelectedStudyTopic(null);
     } finally {
       setBusyMessage(null);
     }
@@ -564,73 +725,154 @@ export function ExamWorkspace({
   if (stage === "teach") {
     return (
       <div className="flex h-dvh flex-col overflow-hidden bg-[var(--chrome)] text-[var(--text)]">
-        <header className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-[var(--chrome-border)] px-3 sm:px-5">
-          <div className="flex min-w-0 items-center gap-2.5">
+        <header className="flex h-[62px] shrink-0 items-center justify-between gap-2 border-b border-[var(--chrome-border)] bg-white px-3 sm:px-5">
+          <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"
               onClick={exitToSetup}
-              className="flex size-9 shrink-0 items-center justify-center rounded-full border border-[var(--chrome-border)] bg-[var(--chrome-2)] text-[var(--text)] hover:border-[var(--accent-lime)]/60"
-              aria-label="Back to exam hub"
+              aria-label="Back to question"
+              className="flex size-9 shrink-0 items-center justify-center rounded-full border border-[var(--chrome-border)] text-[var(--muted-ink)] hover:bg-[var(--chrome)]"
             >
               <ArrowLeft className="size-4" />
             </button>
-            <span className="rounded-full bg-[var(--accent-lime)]/15 px-2.5 py-0.5 font-mono text-xs font-semibold text-[var(--accent-lime)]">
-              Teach Me · {selectedQuestion.marks} marks
-            </span>
-            <h1 className="truncate text-sm font-semibold sm:text-base">
-              {selectedQuestion.title}
-            </h1>
+            <div className="min-w-0">
+              <div className="text-[10px] font-medium uppercase tracking-[0.13em] text-[#7c897d]">
+                {selectedQuestion.course} · Learning room
+              </div>
+              <h1 className="truncate text-sm font-semibold text-[#27342a] sm:text-[15px]">
+                {selectedQuestion.title}
+              </h1>
+            </div>
           </div>
-
-          <div className="flex shrink-0 items-center gap-2">
-            <button
-              type="button"
-              onClick={handleShowModelAnswerLayout}
-              className="rounded-full border border-[var(--accent-lime)]/60 bg-[var(--accent-lime)]/10 px-3 py-1.5 text-xs font-semibold text-[var(--accent-lime)] hover:bg-[var(--accent-lime)]/20"
-            >
-              How to write in exam
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                recordTeachAttempt({
-                  course: selectedQuestion.course,
-                  topic: selectedQuestion.topic,
-                  questionTitle: selectedQuestion.title,
-                  marks: selectedQuestion.marks,
-                  timeTakenSeconds: 0,
-                });
-                exitToSetup();
-              }}
-              className="rounded-full bg-[var(--accent-lime)] px-3.5 py-1.5 text-xs font-semibold text-[var(--chrome)]"
-            >
-              Finish
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => {
+              recordTeachAttempt({
+                course: selectedQuestion.course,
+                topic: selectedQuestion.topic,
+                questionTitle: selectedQuestion.title,
+                marks: selectedQuestion.marks,
+                timeTakenSeconds: 0,
+              });
+              exitToSetup();
+            }}
+            className="rounded-full bg-[#eaf2e1] px-4 py-2 text-xs font-semibold text-[#4c693e] transition hover:bg-[#e1edda]"
+          >
+            Finish lesson
+          </button>
         </header>
 
         {teachLostMarksContext && teachLostMarksContext.length > 0 && (
-          <div className="border-b border-[var(--wrong)]/30 bg-[var(--wrong)]/10 px-4 py-2 text-xs text-[#FCA5A5]">
-            Reviewing {teachLostMarksContext.length} lost-mark criteria with Ustad:{" "}
-            {teachLostMarksContext.map((m) => `${m.criterion} (-${m.lostMarks}m)`).join(" · ")}
+          <div className="border-b border-[#e7c8c3] bg-[#fff5f3] px-4 py-2 text-xs text-[#934940]">
+            We’ll focus on {teachLostMarksContext.length} areas to improve from your last attempt.
           </div>
         )}
 
-        <div className="relative flex min-h-0 flex-1 overflow-hidden">
-          <PenToolbar />
-          <div className="relative flex min-w-0 flex-1 flex-col">
-            <main className="flex-1 overflow-y-auto px-2 pt-3 pb-48 sm:px-6 sm:pt-6 md:pl-20 lg:px-8">
-              <Board connectStore />
-            </main>
-            <div className="pointer-events-none absolute inset-x-0 bottom-3 z-20 flex flex-col items-center gap-2.5 px-3 sm:bottom-5">
-              <div className="pointer-events-auto w-full max-w-2xl">
-                <SubtitleBar />
-              </div>
-              <div className="pointer-events-auto">
-                <VoiceDock />
-              </div>
+        <div className="grid min-h-0 flex-1 gap-3 p-2 sm:p-3 lg:grid-cols-[minmax(0,1fr)_370px] xl:grid-cols-[minmax(0,1fr)_410px]">
+          <section className="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-[var(--chrome-border)] bg-[#eef1eb]">
+            <div className="flex min-h-0 flex-1">
+              <PenToolbar />
+              <main className="min-h-0 flex-1 overflow-auto px-2 py-3 sm:px-5 sm:py-5">
+                <Board connectStore className="min-h-[820px]" />
+              </main>
             </div>
-          </div>
+            <div className="border-t border-[#dfe5dc] bg-white px-4 py-2 text-[11px] text-[#7b877c]">
+              Write with your finger, mouse, or stylus. Your tutor will pause for your work.
+            </div>
+          </section>
+
+          <aside
+            aria-label="Tutor conversation"
+            className="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-[var(--chrome-border)] bg-white"
+          >
+            <div className="flex shrink-0 items-center gap-3 border-b border-[#e9ede7] px-4 py-3.5">
+              <span className="flex size-9 items-center justify-center rounded-full bg-[#edf4e6] text-[#5f8143]">
+                <Sparkles className="size-4" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <h2 className="text-sm font-semibold text-[#2c3b2f]">Your tutor</h2>
+                <p className="mt-0.5 text-[11px] text-[#829084]">
+                  {tutorStatus === "idle"
+                    ? "Ready when you are"
+                    : tutorStatus === "speaking"
+                      ? "Explaining this step"
+                      : tutorStatus === "listening"
+                        ? "Listening to you"
+                        : tutorStatus === "thinking"
+                          ? "Thinking through your question…"
+                          : "Getting ready…"}
+                </p>
+              </div>
+              <span className="rounded-full bg-[#f0f4eb] px-2.5 py-1 text-[10px] font-medium text-[#708070]">
+                English
+              </span>
+            </div>
+            <div
+              className="min-h-0 flex-1 space-y-3 overflow-y-auto bg-[#fbfcfa] px-3 py-4 sm:px-4"
+              aria-live="polite"
+            >
+              {tutorTranscript.length === 0 && !tutorInputTranscript && !tutorOutputTranscript && (
+                <div className="rounded-2xl rounded-tl-md border border-[#e8ece5] bg-white p-3.5 text-xs leading-6 text-[#5f6f62]">
+                  <p className="font-medium text-[#354638]">Let’s work through this together.</p>
+                  <p className="mt-1">
+                    I’ll explain the idea, write each step on the board, and pause so you can try
+                    the important parts.
+                  </p>
+                </div>
+              )}
+              {tutorTranscript.map((entry) => (
+                <div
+                  key={entry.id}
+                  className={`max-w-[92%] rounded-2xl px-3.5 py-2.5 text-xs leading-5 ${entry.role === "user" ? "ml-auto rounded-tr-md bg-[#e8f0df] text-[#44553f]" : "rounded-tl-md border border-[#e8ece5] bg-white text-[#58675b] shadow-sm"}`}
+                >
+                  {entry.text}
+                </div>
+              ))}
+              {tutorInputTranscript && (
+                <div className="ml-auto max-w-[92%] rounded-2xl rounded-tr-md bg-[#e8f0df] px-3.5 py-2.5 text-xs leading-5 text-[#44553f]">
+                  {tutorInputTranscript}
+                </div>
+              )}
+              {tutorOutputTranscript && (
+                <div className="max-w-[92%] rounded-2xl rounded-tl-md border border-[#e8ece5] bg-white px-3.5 py-2.5 text-xs leading-5 text-[#58675b] shadow-sm">
+                  {tutorOutputTranscript}
+                </div>
+              )}
+            </div>
+            <details className="group shrink-0 border-t border-[#e9ede7] bg-white">
+              <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 text-xs font-semibold text-[#5e6f60]">
+                <span className="flex size-5 items-center justify-center rounded-full bg-[#eff4e9] font-mono text-[10px] text-[#648247]">
+                  {selectedQuestion.rubric.length}
+                </span>
+                Lesson outline
+                <ArrowRight className="ml-auto size-3.5 rotate-90 transition-transform group-open:rotate-[270deg]" />
+              </summary>
+              <ol className="max-h-36 space-y-1.5 overflow-y-auto px-4 pb-3">
+                {selectedQuestion.rubric.map((criterion, index) => (
+                  <li
+                    key={criterion.id}
+                    className="flex items-start gap-2 text-[11px] leading-5 text-[#718073]"
+                  >
+                    <span className="mt-1 flex size-4 shrink-0 items-center justify-center rounded-full bg-[#f1f3ef] font-mono text-[9px] text-[#718073]">
+                      {index + 1}
+                    </span>
+                    {criterion.criterion}
+                  </li>
+                ))}
+              </ol>
+            </details>
+            <div className="shrink-0 space-y-2 border-t border-[#e9ede7] bg-white p-3 sm:p-4">
+              <SubtitleBar />
+              <VoiceDock />
+              <button
+                type="button"
+                onClick={handleShowModelAnswerLayout}
+                className="w-full rounded-full px-3 py-2 text-[11px] font-semibold text-[#657a5d] transition hover:bg-[#f2f5ef]"
+              >
+                How to present this in an exam
+              </button>
+            </div>
+          </aside>
         </div>
       </div>
     );
@@ -825,6 +1067,265 @@ export function ExamWorkspace({
   }
 
   // ==================== SETUP / HUB STAGE ====================
+  if (stage === "setup" && initialTab === "intake") {
+    return (
+      <div className="min-h-screen bg-[var(--chrome)] text-[var(--text)]">
+        <header className="border-b border-[var(--chrome-border)] bg-white/90 backdrop-blur">
+          <div className="mx-auto flex h-16 max-w-5xl items-center justify-between px-5 sm:px-8">
+            <DryRunLogo />
+            <Link
+              href="/"
+              className="text-sm font-medium text-[var(--muted-ink)] transition hover:text-[var(--text)]"
+            >
+              Back to home
+            </Link>
+          </div>
+        </header>
+        <main className="mx-auto max-w-3xl px-5 py-10 sm:px-8 sm:py-16">
+          <div className="mb-9 flex items-center gap-2 text-xs font-medium text-[#7c897d]">
+            <span className="flex size-6 items-center justify-center rounded-full bg-[#e6f0d9] font-mono text-[10px] text-[#52723c]">
+              1
+            </span>
+            <span className="text-[#6d7b6e]">Your material</span>
+            <span className="h-px w-8 bg-[#dfe6dc]" />
+            <span
+              className={`flex size-6 items-center justify-center rounded-full font-mono text-[10px] ${studyPlan ? "bg-[#e6f0d9] text-[#52723c]" : "bg-[#f0f3ed]"}`}
+            >
+              2
+            </span>{" "}
+            Study plan <span className="h-px w-8 bg-[#dfe6dc]" />
+            <span className="flex size-6 items-center justify-center rounded-full bg-[#f0f3ed] font-mono text-[10px]">
+              3
+            </span>{" "}
+            Whiteboard
+          </div>
+
+          <div className="max-w-2xl">
+            <div className="inline-flex items-center gap-2 rounded-full border border-[#dfe7d9] bg-white px-3 py-1.5 text-[11px] font-medium text-[#627b4d]">
+              <Sparkles className="size-3.5" /> Your personal study room
+            </div>
+            <h1 className="mt-4 text-3xl font-semibold tracking-[-0.045em] text-[#202b23] sm:text-4xl">
+              What are you working on?
+            </h1>
+            <p className="mt-3 text-sm leading-6 text-[#6c7a6f] sm:text-base">
+              Add your course notes or past papers. DryRun will organize the topics into a study
+              plan, then teach them with worked problems on the whiteboard.
+            </p>
+          </div>
+
+          <form
+            onSubmit={handleBuildStudyPlan}
+            className="mt-8 rounded-[22px] border border-[#dfe6dc] bg-white p-3 shadow-[0_18px_55px_rgba(42,62,44,0.08)] sm:p-5"
+          >
+            <label htmlFor="learning-question" className="sr-only">
+              Paste your question
+            </label>
+            <textarea
+              id="learning-question"
+              rows={5}
+              value={pasteText}
+              onChange={(event) => setPasteText(event.target.value)}
+              placeholder="Add a question or say what you’re preparing for…"
+              className="w-full resize-y rounded-2xl bg-[#fbfcfa] px-4 py-4 text-sm leading-6 text-[#29352c] placeholder:text-[#9aa59b] outline-none ring-1 ring-inset ring-[#e9ede6] transition focus:ring-2 focus:ring-[#9fc36e]"
+            />
+            {intakeAttachments.length > 0 && (
+              <div className="mt-3 flex flex-wrap gap-2">
+                {intakeAttachments.map((file, index) => (
+                  <span
+                    key={`${file.fileName}-${index}`}
+                    className="inline-flex max-w-full items-center gap-2 rounded-full border border-[#e4eadf] bg-[#f8faf6] px-3 py-1.5 text-[11px] text-[#5c7055]"
+                  >
+                    <CheckCircle2 className="size-3.5 shrink-0 text-[#659147]" />
+                    <span className="max-w-[220px] truncate">{file.fileName}</span>
+                    <button
+                      type="button"
+                      aria-label={`Remove ${file.fileName}`}
+                      onClick={() =>
+                        setIntakeAttachments((current) => current.filter((_, i) => i !== index))
+                      }
+                      className="font-semibold text-[#849083] hover:text-[#354536]"
+                    >
+                      ×
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
+            {intakeImageB64 && (
+              <div className="mt-3 flex items-center justify-between rounded-xl border border-[#e4eadf] bg-[#f8faf6] px-3 py-2 text-xs text-[#5c7055]">
+                <span className="inline-flex items-center gap-2">
+                  <CheckCircle2 className="size-4 text-[#659147]" /> Photo attached and ready to
+                  read
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setIntakeImageB64("")}
+                  className="px-2 py-1 text-[#778579] hover:text-[#374738]"
+                >
+                  Remove
+                </button>
+              </div>
+            )}
+            <div className="mt-3 flex flex-col-reverse gap-3 border-t border-[#edf0eb] pt-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-center gap-2">
+                <input
+                  ref={materialsInputRef}
+                  type="file"
+                  multiple
+                  accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,.md,.csv,application/pdf,image/png,image/jpeg,image/webp,text/plain,text/markdown,text/csv"
+                  onChange={(event) => void handleCourseFiles(event.target.files)}
+                  className="hidden"
+                />
+                <button
+                  type="button"
+                  onClick={() => materialsInputRef.current?.click()}
+                  className="inline-flex h-10 items-center gap-2 rounded-full border border-[#e0e7dc] px-4 text-xs font-semibold text-[#596a5b] transition hover:bg-[#f7f9f5]"
+                >
+                  <ImagePlus className="size-4 text-[#708f50]" /> Add files
+                </button>
+                <span className="hidden text-[11px] text-[#939e93] sm:inline">
+                  PDF, images, TXT, MD, CSV · up to 6
+                </span>
+              </div>
+              <button
+                type="submit"
+                disabled={busyMessage !== null || (!pasteText.trim() && !intakeAttachments.length)}
+                className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-[#a9d937] px-5 text-sm font-semibold text-[#26331d] shadow-sm transition hover:bg-[#b6e34b] disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {busyMessage ? (
+                  <Loader2 className="size-4 animate-spin" />
+                ) : (
+                  <Sparkles className="size-4" />
+                )}
+                {busyMessage ? busyMessage : "Build my study plan"}
+                {!busyMessage && <ArrowRight className="size-4" />}
+              </button>
+            </div>
+            {errorMessage && (
+              <p
+                role="alert"
+                className="mt-3 rounded-xl bg-[#fff3f1] px-3 py-2 text-xs text-[#a4463f]"
+              >
+                {errorMessage}
+              </p>
+            )}
+          </form>
+
+          {studyPlan && (
+            <section aria-labelledby="study-plan-heading" className="mt-7">
+              <div className="mb-4">
+                <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#6d8657]">
+                  Your study plan
+                </p>
+                <h2
+                  id="study-plan-heading"
+                  className="mt-1 text-xl font-semibold tracking-tight text-[#2b382d]"
+                >
+                  {studyPlan.title}
+                </h2>
+                <p className="mt-2 text-sm leading-6 text-[#718073]">{studyPlan.sourceSummary}</p>
+              </div>
+              <ol className="space-y-2.5">
+                {studyPlan.topics.map((topic, index) => (
+                  <li
+                    key={topic.id}
+                    className="rounded-2xl border border-[#e2e9de] bg-white p-4 shadow-[0_4px_18px_rgba(42,62,44,0.03)] sm:p-5"
+                  >
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
+                      <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[#edf4e6] font-mono text-xs font-semibold text-[#617f47]">
+                        {index + 1}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h3 className="font-semibold text-[#2c392f]">{topic.title}</h3>
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${topic.examPriority === "high" ? "bg-[#edf5e6] text-[#5e7b46]" : "bg-[#f3f5f1] text-[#758176]"}`}
+                          >
+                            {topic.examPriority} priority
+                          </span>
+                          <span className="text-[10px] text-[#89958a]">
+                            {topic.estimatedMinutes} min
+                          </span>
+                        </div>
+                        <p className="mt-1.5 text-xs leading-5 text-[#718073]">{topic.overview}</p>
+                        <p className="mt-2 text-[11px] leading-5 text-[#879287]">{topic.reason}</p>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={busyMessage !== null}
+                        onClick={() => void handleStartStudyTopic(topic)}
+                        className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 self-start rounded-full bg-[#eef4e7] px-4 text-xs font-semibold text-[#54723e] transition hover:bg-[#e3edd7] disabled:opacity-50"
+                      >
+                        {busyMessage && selectedStudyTopic === topic.id ? (
+                          <Loader2 className="size-3.5 animate-spin" />
+                        ) : (
+                          <ArrowRight className="size-3.5" />
+                        )}
+                        Start this topic
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          )}
+
+          {hasParsedQuestion && (
+            <section
+              id="lesson-ready"
+              aria-live="polite"
+              className="mt-5 rounded-2xl border border-[#dfe8d7] bg-[#f8fbf5] p-4 sm:p-5"
+            >
+              <div className="flex items-start gap-3">
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#e7f0dc] text-[#5c7f40]">
+                  <CheckCircle2 className="size-5" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#6d8657]">
+                    Ready to learn
+                  </p>
+                  <h2 className="mt-1 font-semibold text-[#2b382d]">{selectedQuestion.title}</h2>
+                  <p className="mt-1 line-clamp-2 text-xs leading-5 text-[#728073]">
+                    {selectedQuestion.question}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setHasParsedQuestion(false)}
+                  className="text-xs text-[#778579] hover:text-[#354536]"
+                >
+                  Edit
+                </button>
+              </div>
+              <button
+                type="button"
+                onClick={() => enterTeachMode()}
+                className="mt-4 inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[#304b31] px-5 text-sm font-semibold text-white transition hover:bg-[#253d28] sm:w-auto"
+              >
+                Open my whiteboard <ArrowRight className="size-4" />
+              </button>
+            </section>
+          )}
+
+          <div className="mt-7 flex flex-col items-start justify-between gap-3 rounded-2xl border border-dashed border-[#d8e1d4] px-4 py-4 sm:flex-row sm:items-center sm:px-5">
+            <div>
+              <p className="text-sm font-medium text-[#465847]">Just looking around?</p>
+              <p className="mt-1 text-xs text-[#7e8a7f]">
+                Try a guided Dijkstra lesson on the shared board.
+              </p>
+            </div>
+            <Link
+              href="/session/dijkstra-shortest-path?problem=0"
+              className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-white px-4 text-xs font-semibold text-[#536d43] shadow-sm ring-1 ring-inset ring-[#e1e8dc] transition hover:bg-[#f4f8ef]"
+            >
+              Try a sample lesson <ArrowRight className="size-3.5" />
+            </Link>
+          </div>
+        </main>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen overflow-x-hidden bg-[var(--chrome)] text-[var(--text)]">
       <header className="border-b border-[var(--chrome-border)] bg-[var(--chrome)]">

@@ -83,16 +83,16 @@ export function buildLocalFallbackTutorTurn(question: string): TextTutorTurnResp
           ];
 
     return {
-      urdu: `جی بالکل — ${nextStep.goal}۔ اب اگلے step پر غور کریں: ${nextStep.spokenOutlineEnglish}`,
-      roman: `Jee bilkul — ${nextStep.goal}. Ab aglay step par ghor karein: ${nextStep.spokenOutlineEnglish}`,
+      urdu: `${nextStep.goal}. Now let's work through the next step: ${nextStep.spokenOutlineEnglish}`,
+      roman: `${nextStep.goal}. Now let's work through the next step: ${nextStep.spokenOutlineEnglish}`,
       english: `${nextStep.goal}: ${nextStep.spokenOutlineEnglish}`,
       boardOps: stepOps,
     };
   }
 
   return {
-    urdu: `آپ کے سوال "${question}" کے لیے board پر note لکھ دیا گیا ہے۔`,
-    roman: `Aap ke sawal "${question}" ke liye board par note likh diya gaya hai.`,
+    urdu: `I added a note for "${question}" to the board.`,
+    roman: `I added a note for "${question}" to the board.`,
     english: `Added note for "${question}" on the whiteboard.`,
     boardOps: [
       {
@@ -158,13 +158,12 @@ export async function runTextFallbackTurn(
   store.setUrduSubtitle(result.urdu);
   store.setRomanSubtitle(result.roman);
   store.setEnglishSubtitle(result.english);
-  store.appendModelTranscript(result.urdu, true);
+  store.appendModelTranscript(result.english, true);
 
-  const spokenText =
-    store.subtitleLanguage === "english" ? result.english : result.roman || result.english;
+  const spokenText = result.english;
   const startedTts = speakBrowserTts(spokenText, {
     enabled: opts.ttsEnabled !== false,
-    lang: store.subtitleLanguage === "urdu" ? "ur-PK" : "en-US",
+    lang: "en-US",
     onStart: () => useLiveStore.getState().setStatus("speaking"),
     onEnd: () => {
       const current = useLiveStore.getState().status;

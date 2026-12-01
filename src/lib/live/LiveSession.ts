@@ -678,7 +678,15 @@ export class LiveSession {
     if (content.outputTranscription?.text) {
       const finished = Boolean(content.outputTranscription.finished);
       store.appendModelTranscript(content.outputTranscription.text, finished);
-      this.subtitleTransliterator.pushFragment(content.outputTranscription.text, finished);
+      const transcriptState = useLiveStore.getState();
+      store.setEnglishSubtitle(
+        transcriptState.modelTranscript ||
+          transcriptState.transcriptHistory.at(-1)?.text ||
+          content.outputTranscription.text,
+      );
+      if (transcriptState.subtitleLanguage !== "english") {
+        this.subtitleTransliterator.pushFragment(content.outputTranscription.text, finished);
+      }
     }
 
     if (content.modelTurn?.parts) {
@@ -704,7 +712,9 @@ export class LiveSession {
 
     if (content.turnComplete) {
       store.commitCurrentTranscripts();
-      await this.subtitleTransliterator.flushPending();
+      if (useLiveStore.getState().subtitleLanguage !== "english") {
+        await this.subtitleTransliterator.flushPending();
+      }
       this.subtitleTransliterator.reset();
       this.turnStartTime = null;
       this.firstAudioRecordedForTurn = false;

@@ -100,7 +100,7 @@ export function classifyLiveOrApiError(
       code: "mic_denied",
       title: "Microphone access blocked",
       message:
-        "Allow microphone access in your browser bar to talk to Ustad, or type your question below with browser voice.",
+        "Allow microphone access in your browser to speak, or type a question below to continue.",
       urduHint: "مائیک کی اجازت نہیں ملی — آپ ٹائپ کر کے بھی استاد سے سوال پوچھ سکتے ہیں۔",
       suggestTextFallback: true,
     };

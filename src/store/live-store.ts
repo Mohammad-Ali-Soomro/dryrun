@@ -161,10 +161,10 @@ export const useLiveStore = create<LiveStoreState>((set, get) => ({
   dailyUsedSeconds: 0,
   dailyQuotaSeconds: DEFAULT_DAILY_LIVE_QUOTA_MINUTES * 60,
   idleDisconnected: false,
-  textFallbackMode: false,
+  textFallbackMode: true,
   ttsEnabled: true,
 
-  subtitleLanguage: "urdu",
+  subtitleLanguage: "english",
   subtitles: { urdu: "", roman: "", english: "" },
 
   problemSpec: null,
