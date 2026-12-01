@@ -20,7 +20,7 @@ import {
   type VerifyResponse,
 } from "./schemas";
 
-function resolveClient(client?: GeminiClient): GeminiClient {
+export function resolveClient(client?: GeminiClient): GeminiClient {
   if (client) return client;
   if (process.env.GEMINI_MOCK === "true") {
     return new MockGeminiClient();
@@ -28,7 +28,7 @@ function resolveClient(client?: GeminiClient): GeminiClient {
   return getGeminiClient();
 }
 
-function inferTraceFromProblem(problem: ProblemSpec): {
+export function inferTraceFromProblem(problem: ProblemSpec): {
   name: string;
   input: Record<string, unknown>;
 } | null {

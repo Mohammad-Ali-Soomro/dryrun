@@ -187,6 +187,173 @@ export class MockGeminiClient implements GeminiClient {
       });
     }
 
+    if (label === "exam-generate") {
+      const text =
+        typeof params.contents === "string" ? params.contents : JSON.stringify(params.contents);
+      let course = "Algorithms";
+      let topic = "Dijkstra Shortest Path";
+      let marks = 10;
+      let count = 2;
+      try {
+        const parsed = JSON.parse(text) as {
+          course?: string;
+          topic?: string;
+          marks?: number;
+          count?: number;
+        };
+        if (parsed.course) course = parsed.course;
+        if (parsed.topic) topic = parsed.topic;
+        if (parsed.marks) marks = parsed.marks;
+        if (parsed.count) count = parsed.count;
+      } catch {
+        // use defaults
+      }
+
+      const isDijkstra = /dijkstra|shortest/i.test(topic);
+      const questions = Array.from({ length: count }, (_, idx) => ({
+        id: `q-${idx + 1}`,
+        course,
+        topic,
+        title:
+          idx === 0
+            ? `${topic}: Full Trace & Analysis (${marks} marks)`
+            : `${topic}: Edge Case & Complexity (${marks} marks)`,
+        question: isDijkstra
+          ? "Given directed weighted graph with nodes A, B, C, D and edges (A->B:2, A->C:5, B->C:1, B->D:4, C->D:2), run Dijkstra's algorithm starting at A. Show the distance array after each relaxation and give the final shortest path to D."
+          : `Solve a ${marks}-mark university exam question on ${topic} (${course}), showing all intermediate steps, diagrams, and final complexity.`,
+        marks,
+        timeLimitMinutes: marks <= 3 ? 5 : marks <= 5 ? 10 : marks <= 10 ? 15 : 25,
+        rubric: [
+          {
+            id: "c1",
+            criterion: "Initial distance / state setup",
+            marks: Math.max(1, Math.round(marks * 0.2)),
+          },
+          {
+            id: "c2",
+            criterion: "Step-by-step vertex selection & edge relaxations",
+            marks: Math.max(1, Math.round(marks * 0.5)),
+          },
+          {
+            id: "c3",
+            criterion: "Final shortest distances, path & complexity proof",
+            marks: Math.max(1, marks - Math.round(marks * 0.2) - Math.round(marks * 0.5)),
+          },
+        ],
+        expectedAnswerStructure: [
+          "1. Initial distance table (dist[A]=0, others infinity)",
+          "2. Iteration table showing settled vertex and relaxed edges",
+          "3. Boxed final distance array & O((V+E) log V) complexity",
+        ],
+        commonMistakes: [
+          "Relaxing outgoing edges from an already finalized vertex twice",
+          "Forgetting to update parent/predecessor pointers for the shortest path",
+        ],
+        examTips: [
+          "Write the relaxation formula d[v] = min(d[v], d[u] + w) explicitly for 1-2 guaranteed setup marks.",
+        ],
+        suggestedTrace: isDijkstra
+          ? {
+              name: "dijkstra",
+              input: {
+                nodes: ["A", "B", "C", "D"],
+                edges: [
+                  { from: "A", to: "B", weight: 2 },
+                  { from: "A", to: "C", weight: 5 },
+                  { from: "B", to: "C", weight: 1 },
+                  { from: "B", to: "D", weight: 4 },
+                  { from: "C", to: "D", weight: 2 },
+                ],
+                start: "A",
+                directed: true,
+              },
+            }
+          : null,
+        vivaQuestions: [
+          {
+            id: "v1",
+            kind: "definition",
+            questionUrdu: `${topic} mein greedy choice property kya hoti hai?`,
+            questionEnglish: `What is the greedy choice in ${topic}?`,
+            expectedKeyPoints: ["minimum unvisited distance", "finalized vertex"],
+          },
+          {
+            id: "v2",
+            kind: "why",
+            questionUrdu: "Dijkstra negative edge weights par fail kyun ho jata hai?",
+            questionEnglish: "Why does Dijkstra fail on negative edge weights?",
+            expectedKeyPoints: ["settled vertex assumption", "future negative relaxation"],
+          },
+          {
+            id: "v3",
+            kind: "compare",
+            questionUrdu: "Dijkstra aur Bellman-Ford mein kab kaun sa choose karein?",
+            questionEnglish: "When do you choose Dijkstra vs Bellman-Ford?",
+            expectedKeyPoints: ["non-negative edges", "negative weights / cycles"],
+          },
+          {
+            id: "v4",
+            kind: "complexity",
+            questionUrdu: "Binary heap ke saath Dijkstra ki time complexity kya hai?",
+            questionEnglish: "What is Dijkstra's time complexity with a binary heap?",
+            expectedKeyPoints: ["O((V + E) log V)"],
+          },
+        ],
+      }));
+
+      return params.schema.parse({ questions });
+    }
+
+    if (label === "exam-mark") {
+      const text =
+        typeof params.contents === "string" ? params.contents : JSON.stringify(params.contents);
+      const isWeakWork = /wrong|missing|incomplete|99/i.test(text);
+      return params.schema.parse({
+        transcribedWork: isWeakWork
+          ? "dist[A]=0, dist[B]=2, dist[D]=99"
+          : "dist[A]=0, dist[B]=2, dist[C]=3, dist[D]=5; O((V+E) log V)",
+        breakdown: [
+          {
+            criterionId: "c1",
+            awardedMarks: 2,
+            reason: "Initial source distance correctly set to 0.",
+          },
+          {
+            criterionId: "c2",
+            awardedMarks: isWeakWork ? 2 : 5,
+            reason: isWeakWork
+              ? "Skipped relaxing B->C (weight 1) before settling D."
+              : "All intermediate relaxations accurately shown.",
+          },
+          {
+            criterionId: "c3",
+            awardedMarks: isWeakWork ? 1 : 3,
+            reason: isWeakWork
+              ? "Final dist[D] was incorrect and complexity analysis omitted."
+              : "Final distances and complexity clearly stated.",
+          },
+        ],
+        examinerComments: isWeakWork
+          ? "Setup was clear, but relaxing edge B->C gives dist[C]=3 which improves dist[D] to 5."
+          : "Clean, well-structured exam solution covering all rubric points.",
+        modelAnswerSummary:
+          "Final distances from A: A=0, B=2, C=3, D=5 via path A->B->C->D. Complexity: O((V+E) log V).",
+      });
+    }
+
+    if (label === "exam-viva") {
+      const text =
+        typeof params.contents === "string" ? params.contents : JSON.stringify(params.contents);
+      const hasGoodAnswer = text.length > 55 && !/idk|don't know|skip/i.test(text);
+      return params.schema.parse({
+        score: hasGoodAnswer ? 2 : 1,
+        reason: hasGoodAnswer
+          ? "Shabash! Concept aur key complexity bilkul sahi explain ki."
+          : "Idea theek tha, magar exact Big-O ya edge condition miss ho gayi.",
+        idealKeyPoint: "Dijkstra picks the minimum unvisited vertex in O((V + E) log V).",
+      });
+    }
+
     throw new Error(`MockGeminiClient: unknown taskLabel "${label}"`);
   }
 }

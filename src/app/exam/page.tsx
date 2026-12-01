@@ -1,5 +1,5 @@
-import { ExamModePicker } from "@/components/exam/ExamModePicker";
+import { ExamWorkspace } from "@/components/exam/ExamWorkspace";
 
 export default function ExamPage() {
-  return <ExamModePicker />;
+  return <ExamWorkspace />;
 }
