@@ -8,6 +8,7 @@ import {
   type StrokePoint,
   type StudentStroke,
 } from "@/lib/board/strokes";
+import { useSessionStore } from "@/store/session-store";
 import { useStrokeStore } from "@/store/stroke-store";
 import { cn } from "@/lib/utils";
 
@@ -171,6 +172,7 @@ export function InkLayer({ containerRef, blocks }: InkLayerProps) {
 
     activePointerIdRef.current = e.pointerId;
     e.currentTarget.setPointerCapture(e.pointerId);
+    useSessionStore.getState().notifyStudentWriting();
     draftPointsRef.current = [pt];
     draftMetaRef.current = {
       color: activeColor,

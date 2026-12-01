@@ -66,6 +66,7 @@ export const annotateOpSchema = z.object({
   targetId: z.string().min(1),
   kind: annotationKindSchema,
   note: z.string().optional(),
+  color: inkColorSchema.optional(),
 });
 
 export const stepOpSchema = z.object({

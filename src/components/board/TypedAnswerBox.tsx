@@ -2,6 +2,7 @@
 
 import { useRef } from "react";
 import { Keyboard, X } from "lucide-react";
+import { useSessionStore } from "@/store/session-store";
 import { useStrokeStore } from "@/store/stroke-store";
 
 const MATH_SYMBOLS: { label: string; insert: string; cursorOffset?: number }[] = [
@@ -95,7 +96,10 @@ export function TypedAnswerBox({ className }: { className?: string }) {
         id="typed-answer-textarea"
         rows={3}
         value={typedAnswer}
-        onChange={(e) => setTypedAnswer(e.target.value)}
+        onChange={(e) => {
+          setTypedAnswer(e.target.value);
+          useSessionStore.getState().notifyStudentWriting();
+        }}
         placeholder="Type your step or complexity here (e.g. O(n log n), i → j)..."
         className="w-full resize-y rounded-[10px] border border-[var(--chrome-border)] bg-[var(--chrome)] px-3 py-2 font-mono text-xs text-[var(--text)] placeholder:text-[var(--muted-ink)] focus-visible:border-[var(--accent-lime)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-lime)] sm:text-sm"
       />

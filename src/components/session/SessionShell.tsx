@@ -6,6 +6,14 @@ import { ArrowLeft, Clock, ListChecks, Settings } from "lucide-react";
 import { Board } from "@/components/board/Board";
 import { PenToolbar } from "@/components/board/PenToolbar";
 import { TypedAnswerBox } from "@/components/board/TypedAnswerBox";
+import type { PracticeTryFrequency } from "@/lib/exam/practice-machine";
+import {
+  continuePracticeLoop,
+  openPracticeTryStep,
+  requestPracticeHint,
+  revealPracticeStep,
+} from "@/lib/live/practice-actions";
+import { useSessionStore } from "@/store/session-store";
 import { useStrokeStore } from "@/store/stroke-store";
 import { VoiceDock } from "@/components/session/VoiceDock";
 import { SubtitleBar } from "@/components/session/SubtitleBar";
@@ -27,6 +35,26 @@ export function SessionShell({ session }: SessionShellProps) {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [feedbackVariant, setFeedbackVariant] = useState<"correct" | "wrong" | null>(null);
   const typedFallbackOpen = useStrokeStore((s) => s.typedFallbackOpen);
+
+  const practicePhase = useSessionStore((s) => s.phase);
+  const hintLevel = useSessionStore((s) => s.hintLevel);
+  const activeHintText = useSessionStore((s) => s.activeHintText);
+  const lastVerifyResult = useSessionStore((s) => s.lastVerifyResult);
+  const expectedStep = useSessionStore((s) => s.expectedStep);
+  const practiceSettings = useSessionStore((s) => s.settings);
+  const overallScore = useSessionStore((s) => s.overallScore);
+  const totalAttempts = useSessionStore((s) => s.totalAttempts);
+  const totalHints = useSessionStore((s) => s.totalHints);
+  const setTryFrequency = useSessionStore((s) => s.setTryFrequency);
+  const setWatchOnly = useSessionStore((s) => s.setWatchOnly);
+
+  const activeFeedbackVariant: "correct" | "wrong" | null =
+    feedbackVariant ??
+    (practicePhase === "FEEDBACK" && lastVerifyResult?.verdict === "correct"
+      ? "correct"
+      : practicePhase === "REVEAL"
+        ? "correct"
+        : null);
 
   function cycleVoiceStatus() {
     setVoiceStatus((current) => {
@@ -116,14 +144,77 @@ export function SessionShell({ session }: SessionShellProps) {
               {settingsOpen && (
                 <div
                   role="dialog"
-                  aria-label="Session display settings"
-                  className="absolute top-11 right-0 z-40 w-60 rounded-[14px] border border-[var(--chrome-border)] bg-[var(--chrome-2)] p-3 text-xs"
+                  aria-label="Session practice settings"
+                  className="absolute top-11 right-0 z-40 w-72 rounded-[14px] border border-[var(--chrome-border)] bg-[var(--chrome-2)] p-3.5 text-xs shadow-xl"
                 >
-                  <p className="font-semibold text-[var(--text)]">Static shell preview</p>
-                  <p className="mt-1 text-[#A0A8B8]">
-                    No AI calls active. Use the mic button or Steps drawer to preview states.
-                  </p>
+                  <div className="flex items-center justify-between">
+                    <p className="font-semibold text-[var(--text)]">Practice Settings</p>
+                    <span className="rounded-full border border-[var(--chrome-border)] bg-[var(--chrome)] px-2 py-0.5 font-mono text-[10px] text-[var(--accent-lime)]">
+                      {practicePhase}
+                      {hintLevel > 0 ? ` L${hintLevel}` : ""}
+                    </span>
+                  </div>
+
+                  <label className="mt-2.5 block">
+                    <span className="text-[11px] font-medium text-[#A0A8B8]">Try frequency</span>
+                    <select
+                      value={practiceSettings.tryFrequency}
+                      onChange={(e) => setTryFrequency(e.target.value as PracticeTryFrequency)}
+                      className="mt-1 w-full rounded-[10px] border border-[var(--chrome-border)] bg-[var(--chrome)] px-2.5 py-1.5 text-xs text-[var(--text)] focus:border-[var(--accent-lime)] focus:outline-none"
+                    >
+                      <option value="every_step">Every step</option>
+                      <option value="every_2_steps">Every 2 steps</option>
+                      <option value="key_steps">Only key steps</option>
+                      <option value="watch_only">Watch-only (no try steps)</option>
+                    </select>
+                  </label>
+
+                  <label className="mt-2.5 inline-flex cursor-pointer items-center gap-2 text-[11px] text-[#A0A8B8]">
+                    <input
+                      type="checkbox"
+                      checked={practiceSettings.watchOnly}
+                      onChange={(e) => setWatchOnly(e.target.checked)}
+                      className="accent-[var(--accent-lime)]"
+                    />
+                    Watch-only mode (skip interactive prompts)
+                  </label>
+
+                  <div className="mt-3 grid grid-cols-3 gap-1.5 rounded-[10px] border border-[var(--chrome-border)] bg-[var(--chrome)] p-2 text-center">
+                    <div>
+                      <div className="text-[10px] text-[#A0A8B8]">Score</div>
+                      <div className="font-mono font-semibold text-[var(--accent-lime)]">
+                        {overallScore}%
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-[10px] text-[#A0A8B8]">Tries</div>
+                      <div className="font-mono font-semibold text-[var(--text)]">
+                        {totalAttempts}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-[10px] text-[#A0A8B8]">Hints</div>
+                      <div className="font-mono font-semibold text-[var(--text)]">{totalHints}</div>
+                    </div>
+                  </div>
+
                   <div className="mt-3 flex flex-col gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        openPracticeTryStep({
+                          stepId: `step-${session.currentStep}`,
+                          prompt:
+                            session.steps[session.currentStep - 1]?.label ??
+                            "Write the next relaxation step on the paper.",
+                          expectedStep: "dist[B] = 2",
+                        });
+                        setSettingsOpen(false);
+                      }}
+                      className="rounded-full bg-[var(--accent-lime)] px-3 py-1.5 text-left font-semibold text-[var(--chrome)]"
+                    >
+                      Open Practice Try Zone
+                    </button>
                     <button
                       type="button"
                       onClick={() => {
@@ -162,7 +253,7 @@ export function SessionShell({ session }: SessionShellProps) {
             <Board connectStore />
           </main>
 
-          {feedbackVariant === null && (
+          {activeFeedbackVariant === null && (
             <div className="pointer-events-none absolute inset-x-0 bottom-3 z-20 flex flex-col items-center gap-2.5 px-3 sm:bottom-5">
               {typedFallbackOpen && (
                 <div className="pointer-events-auto w-full max-w-2xl">
@@ -191,11 +282,18 @@ export function SessionShell({ session }: SessionShellProps) {
           overlayOpen={overlayStepsOpen}
           onCloseOverlay={() => setOverlayStepsOpen(false)}
           onHint={() => {
+            if (practicePhase !== "TEACHING") {
+              requestPracticeHint();
+            }
             setVoiceStatus("Ustad is speaking");
             setOverlayStepsOpen(false);
           }}
           onShowStep={() => {
-            setFeedbackVariant("correct");
+            if (practicePhase !== "TEACHING") {
+              revealPracticeStep();
+            } else {
+              setFeedbackVariant("correct");
+            }
             setOverlayStepsOpen(false);
           }}
           onPreviewFeedback={(variant) => {
@@ -207,23 +305,40 @@ export function SessionShell({ session }: SessionShellProps) {
 
       {/* Duolingo-style Feedback Bottom Sheet */}
       <FeedbackSheet
-        variant={feedbackVariant}
+        variant={activeFeedbackVariant}
         title={
           feedbackVariant === "wrong"
             ? session.feedbackPreview.wrong.title
-            : session.feedbackPreview.correct.title
+            : practicePhase === "REVEAL"
+              ? "Step revealed"
+              : practicePhase === "FEEDBACK"
+                ? "Shabash! Step verified"
+                : session.feedbackPreview.correct.title
         }
         message={
           feedbackVariant === "wrong"
-            ? session.feedbackPreview.wrong.message
-            : session.feedbackPreview.correct.message
+            ? (activeHintText ?? session.feedbackPreview.wrong.message)
+            : practicePhase === "REVEAL"
+              ? (expectedStep ?? lastVerifyResult?.nextStep ?? "Correct step written in green.")
+              : practicePhase === "FEEDBACK"
+                ? (lastVerifyResult?.nextStep ?? session.feedbackPreview.correct.message)
+                : session.feedbackPreview.correct.message
         }
         urduNote={
           feedbackVariant === "wrong"
             ? session.feedbackPreview.wrong.urduNote
-            : session.feedbackPreview.correct.urduNote
+            : practicePhase === "REVEAL"
+              ? "سہی step سبز رنگ میں لکھ دیا گیا ہے — آگے بڑھیں۔"
+              : practicePhase === "FEEDBACK"
+                ? "بہت خوب! اگلے step پر چلتے ہیں۔"
+                : session.feedbackPreview.correct.urduNote
         }
-        onContinue={() => setFeedbackVariant(null)}
+        onContinue={() => {
+          setFeedbackVariant(null);
+          if (practicePhase === "FEEDBACK" || practicePhase === "REVEAL") {
+            continuePracticeLoop();
+          }
+        }}
       />
     </div>
   );

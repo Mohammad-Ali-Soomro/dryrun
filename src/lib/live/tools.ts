@@ -1,11 +1,11 @@
 import { FunctionResponseScheduling, type FunctionCall } from "@google/genai";
-import { captureStudentWork, type CapturedStudentWork } from "@/lib/board/capture";
+import type { CapturedStudentWork } from "@/lib/board/capture";
 import type { AnnotationKind, BoardOp, InkColor, TextStyle } from "@/lib/board/ops";
 import type { VerifyRequest, VerifyResponse } from "@/lib/gemini/schemas";
 import { getTraceEngine, runTrace } from "@/lib/trace/registry";
 import { useLiveStore } from "@/store/live-store";
-import { useStrokeStore } from "@/store/stroke-store";
 import { getSharedPacedBoard, type PacedBoardController } from "./paced-board";
+import { openPracticeTryStep, submitPracticeStep } from "./practice-actions";
 import { LIVE_TOOL_DECLARATIONS, LIVE_TOOL_NAMES } from "./tool-declarations";
 
 export { LIVE_TOOL_DECLARATIONS, LIVE_TOOL_NAMES };
@@ -54,19 +54,6 @@ function parseFlexibleRecord(value: unknown): Record<string, unknown> {
     }
   }
   return {};
-}
-
-async function defaultVerifyStudentStep(req: VerifyRequest): Promise<VerifyResponse> {
-  const res = await fetch("/api/verify", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(req),
-  });
-  const payload = (await res.json()) as VerifyResponse & { error?: string };
-  if (!res.ok) {
-    throw new Error(payload.error || `Verification failed (${res.status}).`);
-  }
-  return payload;
 }
 
 let lastDrawnDiagramId: string | null = null;
@@ -201,12 +188,16 @@ export async function executeLiveToolCall(
           ? String(args.kind)
           : "highlight"
       ) as AnnotationKind;
+      const color = ["ink", "red", "green"].includes(String(args.color))
+        ? (String(args.color) as InkColor)
+        : undefined;
       const op: BoardOp = {
         op: "annotate",
         id: blockId,
         targetId: String(args.targetId ?? lastDrawnDiagramId ?? "txt-1"),
         kind,
         ...(args.note !== undefined ? { note: String(args.note) } : {}),
+        ...(color ? { color } : {}),
       };
       return {
         blockId,
@@ -287,21 +278,27 @@ export async function executeLiveToolCall(
       const blockId = createBlockId("try");
       const stepId = String(args.stepId ?? liveStore.activeStepId ?? "step-try");
       const prompt = String(args.prompt ?? "Try the next step on the paper.");
-      if (context.markPromptTimestamp) {
-        context.markPromptTimestamp();
-      } else {
-        useStrokeStore.getState().markPromptTimestamp();
-      }
-      liveStore.openTryStep(stepId, prompt);
-      const op: BoardOp = {
-        op: "tryStep",
-        id: blockId,
+      const opened = openPracticeTryStep({
+        stepId,
         prompt,
-      };
-      return {
         blockId,
-        response: { ...enqueueBoardOp(board, op), stepId },
-        scheduling: FunctionResponseScheduling.SILENT,
+        board,
+        markPromptTimestamp: context.markPromptTimestamp,
+      });
+      return {
+        blockId: opened.blockId,
+        response: {
+          ok: true,
+          blockId: opened.blockId,
+          stepId,
+          skipped: opened.skipped,
+          queued: opened.queued,
+          held: opened.held,
+          pendingCount: opened.pendingCount,
+        },
+        scheduling: opened.skipped
+          ? FunctionResponseScheduling.WHEN_IDLE
+          : FunctionResponseScheduling.SILENT,
       };
     }
 
@@ -319,57 +316,31 @@ export async function executeLiveToolCall(
         willContinue: true,
       });
 
-      const work = context.captureWork ? context.captureWork() : captureStudentWork();
-      const matchedStep = liveStore.lessonPlan?.steps.find((s) => s.id === stepId);
-      const expectedStep =
-        matchedStep?.expectedStudentStep ??
-        matchedStep?.goal ??
-        liveStore.activeTryPrompt ??
-        "Next step";
-
-      if (!work.pngBase64 && !work.typedText.trim()) {
-        return {
-          blockId,
-          response: {
-            ok: true,
-            blockId,
-            stepId,
-            verdict: "unreadable",
-            attemptNumber: liveStore.tryAttemptCount,
-            hint: "Student has not written or typed anything on the board yet.",
-            shouldReveal: false,
-          },
-          scheduling: FunctionResponseScheduling.WHEN_IDLE,
-        };
-      }
-
-      const verifyFn = context.verifyStudentStep ?? defaultVerifyStudentStep;
-      const result = await verifyFn({
-        lessonPlanStepId: stepId,
-        expectedStep,
-        ...(work.pngBase64 ? { pngBase64: work.pngBase64 } : {}),
-        ...(work.typedText.trim() ? { typedText: work.typedText.trim() } : {}),
-        context: liveStore.problemSpec?.question ?? "",
+      const outcome = await submitPracticeStep({
+        stepId,
+        board,
+        captureWork: context.captureWork,
+        verifyStudentStep: context.verifyStudentStep,
       });
-
-      const attemptNumber = liveStore.recordVerifyResult(stepId, result);
-      const hintIndex = Math.min(2, Math.max(0, attemptNumber - 1));
-      const escalatedHint = result.hintLadder[hintIndex] ?? result.hintLadder[0];
 
       return {
         blockId,
         response: {
           ok: true,
           blockId,
-          stepId,
-          attemptNumber,
-          verdict: result.verdict,
-          transcribedWork: result.transcribedWork,
-          whatsWrong: result.whatsWrong,
-          hint: escalatedHint,
-          hintLadder: result.hintLadder,
-          nextStep: result.nextStep,
-          shouldReveal: attemptNumber >= 3,
+          stepId: outcome.stepId,
+          phase: outcome.phase,
+          attemptNumber: outcome.attemptNumber,
+          hintLevel: outcome.hintLevel,
+          verdict: outcome.verifyResult.verdict,
+          transcribedWork: outcome.verifyResult.transcribedWork,
+          whatsWrong: outcome.verifyResult.whatsWrong,
+          hint: outcome.hint,
+          hintLadder: outcome.verifyResult.hintLadder,
+          nextStep: outcome.verifyResult.nextStep,
+          shouldReveal: outcome.shouldReveal,
+          annotationId: outcome.annotationId,
+          revealBlockId: outcome.revealBlockId,
         },
         scheduling: FunctionResponseScheduling.WHEN_IDLE,
       };

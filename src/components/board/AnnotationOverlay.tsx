@@ -105,6 +105,7 @@ export function AnnotationOverlay({
           annotation.kind,
           rect,
           overlaySize.width - 12,
+          annotation.color,
         );
         const isComplete = Boolean(completedOpIds[annotation.id]) || reducedMotion;
 
@@ -137,7 +138,15 @@ export function AnnotationOverlay({
               <text
                 x={clampedNoteX}
                 y={clampedNoteY}
-                fill={annotation.kind === "arrow" ? "#DC2626" : "#1F3A8A"}
+                fill={
+                  annotation.color === "red"
+                    ? "#DC2626"
+                    : annotation.color === "green"
+                      ? "#16A34A"
+                      : annotation.kind === "arrow" || annotation.kind === "strike"
+                        ? "#DC2626"
+                        : "#1F3A8A"
+                }
                 fontSize="16"
                 fontWeight="600"
                 className="font-hand"

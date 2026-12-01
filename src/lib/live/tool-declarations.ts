@@ -124,6 +124,11 @@ export const LIVE_TOOL_DECLARATIONS: FunctionDeclaration[] = [
           description: "Annotation mark kind.",
         },
         note: { type: "string", description: "Optional short margin note." },
+        color: {
+          type: "string",
+          enum: ["ink", "red", "green"],
+          description: "Optional ink color (use red when marking a mistake).",
+        },
       },
       required: ["targetId", "kind"],
     },

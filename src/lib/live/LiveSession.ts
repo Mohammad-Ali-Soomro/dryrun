@@ -25,6 +25,7 @@ import { buildSessionContextText, type SessionContextPayload } from "./prompt";
 import { SubtitleTransliterator } from "./subtitles";
 import { executeLiveToolCall } from "./tools";
 import { useLiveStore } from "@/store/live-store";
+import { useSessionStore } from "@/store/session-store";
 
 export interface LiveTokenResponse {
   token: string;
@@ -152,10 +153,23 @@ export class LiveSession {
       trace: payload.trace ?? null,
       settings: payload.settings,
     });
+    useSessionStore.getState().dispatch({
+      type: "SET_SETTINGS",
+      tryFrequency: payload.settings.tryFrequency,
+      watchOnly: payload.settings.watchOnly ?? payload.settings.tryFrequency === "watch_only",
+    });
 
     if (this.session) {
       this.flushPendingSessionContext();
     }
+  }
+
+  public sendPracticeReaction(eventPayload: string): void {
+    if (!this.session) return;
+    this.session.sendClientContent({
+      turns: [{ role: "user", parts: [{ text: `[PRACTICE_EVENT] ${eventPayload}` }] }],
+      turnComplete: true,
+    });
   }
 
   private flushPendingSessionContext(): void {

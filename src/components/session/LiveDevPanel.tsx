@@ -26,11 +26,13 @@ import {
 import { getSharedLiveSession } from "@/lib/live/LiveSession";
 import { getSharedPacedBoard } from "@/lib/live/paced-board";
 import type { TryFrequencySetting } from "@/lib/live/prompt";
+import { openPracticeTryStep } from "@/lib/live/practice-actions";
 import { LIVE_TOOL_DECLARATIONS } from "@/lib/live/tools";
 import { frameToBoardOps, traceInitToBoardOps } from "@/lib/trace/board-bridge";
 import { getTraceEngine, runTrace } from "@/lib/trace/registry";
 import { cn } from "@/lib/utils";
 import { useLiveStore } from "@/store/live-store";
+import { useSessionStore } from "@/store/session-store";
 
 export function LiveDevPanel() {
   const [textInput, setTextInput] = useState("Dijkstra samjhao");
@@ -54,6 +56,12 @@ export function LiveDevPanel() {
   const error = useLiveStore((s) => s.error);
   const setVoiceName = useLiveStore((s) => s.setVoiceName);
   const resetSessionState = useLiveStore((s) => s.resetSessionState);
+
+  const practicePhase = useSessionStore((s) => s.phase);
+  const practiceHintLevel = useSessionStore((s) => s.hintLevel);
+  const overallScore = useSessionStore((s) => s.overallScore);
+  const setSessionTryFrequency = useSessionStore((s) => s.setTryFrequency);
+  const resetSessionStore = useSessionStore((s) => s.reset);
 
   const isActive = status !== "idle" && status !== "error";
 
@@ -138,6 +146,7 @@ export function LiveDevPanel() {
   function handleClear() {
     getSharedPacedBoard().reset();
     resetSessionState();
+    resetSessionStore();
   }
 
   return (
@@ -236,12 +245,17 @@ export function LiveDevPanel() {
                   <select
                     value={tryFrequency}
                     disabled={isActive}
-                    onChange={(e) => setTryFrequency(e.target.value as TryFrequencySetting)}
+                    onChange={(e) => {
+                      const val = e.target.value as TryFrequencySetting;
+                      setTryFrequency(val);
+                      setSessionTryFrequency(val);
+                    }}
                     className="mt-1.5 w-full rounded-[10px] border border-[var(--chrome-border)] bg-[var(--chrome)] px-3 py-2 text-sm text-[var(--text)] focus:border-[var(--accent-lime)] focus:outline-none disabled:opacity-60"
                   >
-                    <option value="key_steps">Key steps</option>
+                    <option value="key_steps">Only key steps</option>
                     <option value="every_step">Every step</option>
-                    <option value="none">Teach only</option>
+                    <option value="every_2_steps">Every 2 steps</option>
+                    <option value="watch_only">Watch-only (no try steps)</option>
                   </select>
                 </label>
               </div>
@@ -411,9 +425,30 @@ export function LiveDevPanel() {
         {/* Live Board Preview, Transcripts & Tool Logs */}
         <section className="min-w-0 space-y-4 lg:col-span-7">
           <div className="rounded-[14px] border border-[var(--chrome-border)] bg-[var(--chrome-2)] p-3 sm:p-4">
-            <div className="mb-2.5 flex items-center justify-between px-1">
-              <h2 className="text-sm font-semibold">Shared Whiteboard (Voice-Synced Queue)</h2>
-              <span className="font-mono text-xs text-[var(--muted-ink)]">max 2 pending</span>
+            <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 px-1">
+              <div className="flex items-center gap-2">
+                <h2 className="text-sm font-semibold">Shared Whiteboard (Voice-Synced Queue)</h2>
+                <span className="rounded-full border border-[var(--chrome-border)] bg-[var(--chrome)] px-2 py-0.5 font-mono text-[10px] text-[var(--accent-lime)]">
+                  {practicePhase}
+                  {practiceHintLevel > 0 ? ` L${practiceHintLevel}` : ""} · {overallScore}%
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    openPracticeTryStep({
+                      stepId: "step-dev-try",
+                      prompt: "Relax A → B: write updated dist[B] = ?",
+                      expectedStep: "dist[B] = 2",
+                    })
+                  }
+                  className="rounded-full border border-[var(--accent-lime)]/50 bg-[var(--accent-lime)]/10 px-2.5 py-0.5 text-[11px] font-semibold text-[var(--accent-lime)] hover:bg-[var(--accent-lime)]/20"
+                >
+                  Open Try Zone
+                </button>
+                <span className="font-mono text-xs text-[var(--muted-ink)]">max 2 pending</span>
+              </div>
             </div>
             <div className="max-h-[380px] overflow-y-auto rounded-[10px]">
               <Board connectStore className="min-h-[300px]" />

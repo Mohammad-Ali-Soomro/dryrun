@@ -1,4 +1,4 @@
-import type { AnnotationKind } from "./ops";
+import type { AnnotationKind, InkColor } from "./ops";
 
 export interface RectBox {
   x: number;
@@ -59,6 +59,15 @@ function buildWobblyLine(
   return parts.join(" ");
 }
 
+function resolveAnnotationColor(kind: AnnotationKind, color?: InkColor): string {
+  if (color === "red") return "#DC2626";
+  if (color === "green") return "#16A34A";
+  if (color === "ink") return "#1F3A8A";
+  if (kind === "strike" || kind === "arrow") return "#DC2626";
+  if (kind === "highlight") return "#FDE68A";
+  return "#1F3A8A";
+}
+
 /**
  * Generates deterministic hand-drawn SVG path(s) with organic wobble for
  * board annotations relative to the paper overlay coordinates.
@@ -68,9 +77,11 @@ export function buildAnnotationGeometry(
   kind: AnnotationKind,
   rect: RectBox,
   maxWidth?: number,
+  color?: InkColor,
 ): WobbleAnnotationGeometry {
   const rng = makeRng(id);
   const { x, y, width, height } = rect;
+  const strokeColor = resolveAnnotationColor(kind, color);
 
   switch (kind) {
     case "underline": {
@@ -78,7 +89,7 @@ export function buildAnnotationGeometry(
       const path = buildWobblyLine(x - 2, lineY, x + width + 2, lineY, rng, 2.4, 7);
       return {
         paths: [path],
-        strokeColor: "#1F3A8A",
+        strokeColor,
         strokeWidth: 2.5,
         strokeOpacity: 0.9,
         strokeLinecap: "round",
@@ -91,7 +102,7 @@ export function buildAnnotationGeometry(
       const path = buildWobblyLine(x - 4, midY + 1, x + width + 4, midY - 1, rng, 2.6, 6);
       return {
         paths: [path],
-        strokeColor: "#DC2626",
+        strokeColor,
         strokeWidth: 2.6,
         strokeOpacity: 0.92,
         strokeLinecap: "round",
@@ -104,7 +115,7 @@ export function buildAnnotationGeometry(
       const path = buildWobblyLine(x - 4, midY, x + width + 4, midY, rng, 1.5, 5);
       return {
         paths: [path],
-        strokeColor: "#FDE68A",
+        strokeColor,
         strokeWidth: Math.max(14, Math.min(28, height * 0.82)),
         strokeOpacity: 0.55,
         strokeLinecap: "round",
@@ -135,7 +146,7 @@ export function buildAnnotationGeometry(
         .join(" ");
       return {
         paths: [d],
-        strokeColor: "#1F3A8A",
+        strokeColor,
         strokeWidth: 2.3,
         strokeOpacity: 0.9,
         strokeLinecap: "round",
@@ -156,7 +167,7 @@ export function buildAnnotationGeometry(
         const head = `M ${round1(tipX + 9)} ${round1(tipY - 6)} L ${round1(tipX)} ${round1(tipY)} L ${round1(tipX + 8)} ${round1(tipY + 7)}`;
         return {
           paths: [shaft, head],
-          strokeColor: "#DC2626",
+          strokeColor,
           strokeWidth: 2.4,
           strokeOpacity: 0.95,
           strokeLinecap: "round",
@@ -175,7 +186,7 @@ export function buildAnnotationGeometry(
       const head = `M ${round1(tipX - 8)} ${round1(tipY + 7)} L ${round1(tipX)} ${round1(tipY)} L ${round1(tipX + 5)} ${round1(tipY + 9)}`;
       return {
         paths: [shaft, head],
-        strokeColor: "#DC2626",
+        strokeColor,
         strokeWidth: 2.4,
         strokeOpacity: 0.95,
         strokeLinecap: "round",

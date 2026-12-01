@@ -6,6 +6,7 @@ export interface BoardAnnotation {
   targetId: string;
   kind: AnnotationKind;
   note?: string;
+  color?: InkColor;
 }
 
 export interface BoardTextBlock {
@@ -163,6 +164,7 @@ export function deriveBoardState(ops: readonly BoardOp[]): DerivedBoardState {
           targetId: op.targetId,
           kind: op.kind,
           note: op.note,
+          color: op.color,
         });
         break;
       }
