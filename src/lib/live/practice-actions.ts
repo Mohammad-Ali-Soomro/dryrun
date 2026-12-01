@@ -2,6 +2,7 @@ import { captureStudentWork, type CapturedStudentWork } from "@/lib/board/captur
 import type { VerifyRequest, VerifyResponse } from "@/lib/gemini/schemas";
 import { getSharedPacedBoard, type PacedBoardController } from "./paced-board";
 import { useLiveStore } from "@/store/live-store";
+import { usePersistenceStore } from "@/store/persistence-store";
 import { useSessionStore } from "@/store/session-store";
 import { useStrokeStore } from "@/store/stroke-store";
 
@@ -212,6 +213,18 @@ export async function submitPracticeStep(
 
   const metric = nextState.stepMetrics[stepId];
   const attemptNumber = metric?.attempts ?? 1;
+
+  // Persist step attempt + ink snapshot + weighted mastery update
+  void usePersistenceStore.getState().recordAttemptAndMastery({
+    sessionId: liveStore.problemSpec?.topic || "active-session",
+    topicId: liveStore.problemSpec?.topic ?? null,
+    stepId,
+    verdict: verifyResult.verdict,
+    hintsUsed: metric?.hintsUsed ?? 0,
+    attempts: attemptNumber,
+    studySecondsDelta: Math.round((metric?.timeSpentMs ?? 0) / 1000),
+    pngBase64: work.pngBase64 || undefined,
+  });
 
   let annotationId: string | undefined;
   let revealBlockId: string | undefined;

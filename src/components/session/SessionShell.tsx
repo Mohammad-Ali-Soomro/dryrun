@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Clock, ListChecks, Settings } from "lucide-react";
+import { ArrowLeft, Clock, History, ListChecks, Settings } from "lucide-react";
 import { Board } from "@/components/board/Board";
 import { PenToolbar } from "@/components/board/PenToolbar";
 import { TypedAnswerBox } from "@/components/board/TypedAnswerBox";
@@ -16,7 +16,10 @@ import {
   revealPracticeStep,
 } from "@/lib/live/practice-actions";
 import type { SessionContextPayload } from "@/lib/live/prompt";
+import type { TimelineBoardOp, TimelineTranscriptItem } from "@/lib/supabase/types";
 import { useBoardStore } from "@/store/board-store";
+import { useLiveStore } from "@/store/live-store";
+import { flushPendingSessionSave, scheduleIncrementalSessionSave } from "@/store/persistence-store";
 import { useSessionStore } from "@/store/session-store";
 import { useStrokeStore } from "@/store/stroke-store";
 import { VoiceDock } from "@/components/session/VoiceDock";
@@ -58,6 +61,13 @@ export function SessionShell({
   const setTryFrequency = useSessionStore((s) => s.setTryFrequency);
   const setWatchOnly = useSessionStore((s) => s.setWatchOnly);
 
+  const boardOps = useBoardStore((s) => s.ops);
+  const liveSubtitles = useLiveStore((s) => s.subtitles);
+  const sessionStartedAtRef = useRef<number>(Date.now());
+  const sessionCreatedIsoRef = useRef<string>(new Date().toISOString());
+  const timelineOpsRef = useRef<TimelineBoardOp[]>([]);
+  const timelineTranscriptRef = useRef<TimelineTranscriptItem[]>([]);
+
   useEffect(() => {
     if (initialBoardOps && initialBoardOps.length > 0) {
       useBoardStore.getState().applyInstant(initialBoardOps);
@@ -66,6 +76,83 @@ export function SessionShell({
       getSharedLiveSession().injectSessionContext(initialSessionContext);
     }
   }, [session.id, initialBoardOps, initialSessionContext]);
+
+  // Incremental 3s autosave of board ops & timestamped subtitles (flushes on close/unmount)
+  useEffect(() => {
+    const now = Date.now();
+    const seenIds = new Set(timelineOpsRef.current.map((item) => item.op.id));
+    let changed = false;
+
+    boardOps.forEach((op, idx) => {
+      if (!seenIds.has(op.id)) {
+        const tMs = Math.max(idx * 400, now - sessionStartedAtRef.current);
+        timelineOpsRef.current.push({ tMs, op });
+        changed = true;
+      }
+    });
+
+    const urdu = liveSubtitles.urdu.trim();
+    const lastSub = timelineTranscriptRef.current.at(-1);
+    if (urdu && urdu !== lastSub?.urdu) {
+      timelineTranscriptRef.current.push({
+        id: `sub-${timelineTranscriptRef.current.length + 1}`,
+        tMs: Math.max(0, now - sessionStartedAtRef.current),
+        role: "model",
+        urdu,
+        roman: liveSubtitles.roman || undefined,
+        english: liveSubtitles.english || undefined,
+      });
+      changed = true;
+    }
+
+    if (changed || timelineOpsRef.current.length > 0) {
+      const durationSeconds = Math.max(1, Math.round((now - sessionStartedAtRef.current) / 1000));
+      scheduleIncrementalSessionSave({
+        id: session.id,
+        topicId: session.id.endsWith("-dry-run") ? null : session.id,
+        title: session.title,
+        course: session.course,
+        problem: (initialSessionContext?.problemSpec ?? { title: session.title }) as Record<
+          string,
+          unknown
+        >,
+        lessonPlan: (initialSessionContext?.lessonPlan ?? {}) as Record<string, unknown>,
+        boardOps: timelineOpsRef.current,
+        transcript: timelineTranscriptRef.current,
+        mode: session.mode,
+        score: overallScore > 0 ? overallScore : null,
+        durationSeconds,
+        createdAt: sessionCreatedIsoRef.current,
+        updatedAt: new Date().toISOString(),
+        syncedToCloud: false,
+      });
+    }
+  }, [
+    boardOps,
+    liveSubtitles.urdu,
+    liveSubtitles.roman,
+    liveSubtitles.english,
+    session.id,
+    session.title,
+    session.course,
+    session.mode,
+    overallScore,
+    initialSessionContext,
+  ]);
+
+  useEffect(() => {
+    const handleFlush = () => flushPendingSessionSave();
+    const handleVisibility = () => {
+      if (document.visibilityState === "hidden") flushPendingSessionSave();
+    };
+    window.addEventListener("beforeunload", handleFlush);
+    document.addEventListener("visibilitychange", handleVisibility);
+    return () => {
+      window.removeEventListener("beforeunload", handleFlush);
+      document.removeEventListener("visibilitychange", handleVisibility);
+      flushPendingSessionSave();
+    };
+  }, []);
 
   const activeFeedbackVariant: "correct" | "wrong" | null =
     feedbackVariant ??
@@ -139,6 +226,15 @@ export function SessionShell({
           </div>
 
           <div className="flex items-center gap-2">
+            <Link
+              href={`/session/${session.id}/replay`}
+              aria-label="Replay session"
+              className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[var(--chrome-border)] bg-[var(--chrome-2)] px-3 text-xs font-semibold text-[var(--text)] transition-colors hover:border-[var(--accent-lime)]/70"
+            >
+              <History className="size-3.5 text-[var(--accent-lime)]" aria-hidden="true" />
+              <span className="hidden sm:inline">Replay</span>
+            </Link>
+
             <button
               type="button"
               onClick={() => setOverlayStepsOpen(true)}

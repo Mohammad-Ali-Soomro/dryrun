@@ -3,9 +3,18 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Clock, GraduationCap, ImagePlus, Search, Sparkles } from "lucide-react";
+import {
+  ArrowRight,
+  BarChart3,
+  Clock,
+  GraduationCap,
+  ImagePlus,
+  Search,
+  Sparkles,
+} from "lucide-react";
 import { CourseCard } from "@/components/exam/CourseCard";
 import { TopicCard } from "@/components/exam/TopicCard";
+import { AuthStatusPill } from "@/components/session/AuthStatusPill";
 import { DryRunLogo } from "@/components/ui/DryRunLogo";
 import {
   CURRICULUM_COURSES,
@@ -91,12 +100,24 @@ export function HomeView() {
             </div>
 
             <Link
+              href="/progress"
+              className="hidden h-10 shrink-0 items-center gap-1.5 rounded-full border border-[var(--chrome-border)] bg-[var(--chrome-2)] px-3.5 text-xs font-semibold text-[var(--text)] transition-colors hover:border-[var(--accent-lime)]/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-lime)] sm:inline-flex"
+            >
+              <BarChart3 className="size-4 text-[var(--accent-lime)]" aria-hidden="true" />
+              Progress
+            </Link>
+
+            <Link
               href="/exam"
               className="hidden h-10 shrink-0 items-center gap-1.5 rounded-full border border-[var(--chrome-border)] bg-[var(--chrome-2)] px-4 text-xs font-semibold text-[var(--text)] transition-colors hover:border-[var(--accent-lime)]/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-lime)] sm:inline-flex"
             >
               <GraduationCap className="size-4 text-[var(--accent-lime)]" aria-hidden="true" />
               Exam mode
             </Link>
+
+            <div className="hidden md:block">
+              <AuthStatusPill redirectPath="/progress" />
+            </div>
           </div>
         </div>
       </header>
@@ -155,6 +176,14 @@ export function HomeView() {
                       aria-hidden="true"
                     />
                     Exam mode
+                  </Link>
+
+                  <Link
+                    href="/progress"
+                    className="inline-flex h-10 items-center gap-2 rounded-full border border-[var(--chrome-border)] bg-[var(--chrome)] px-4 text-xs font-semibold text-[var(--text)] transition-colors hover:border-[var(--accent-lime)]/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-lime)]"
+                  >
+                    <BarChart3 className="size-4 text-[var(--accent-lime)]" aria-hidden="true" />
+                    Progress
                   </Link>
                 </div>
 
