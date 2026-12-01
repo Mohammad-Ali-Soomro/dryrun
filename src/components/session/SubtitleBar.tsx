@@ -59,7 +59,12 @@ export function SubtitleBar({
   }
 
   return (
-    <div className="mx-auto w-full max-w-2xl rounded-[14px] border border-[var(--chrome-border)] bg-[var(--chrome-2)]/95 px-3.5 py-2.5 backdrop-blur sm:px-4">
+    <div
+      role="region"
+      aria-label="Live tutor captions"
+      aria-live="polite"
+      className="mx-auto w-full max-w-2xl rounded-[14px] border border-[var(--chrome-border)] bg-[var(--chrome-2)]/95 px-3.5 py-2.5 backdrop-blur sm:px-4"
+    >
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
         <p
           dir={isUrdu ? "rtl" : "ltr"}

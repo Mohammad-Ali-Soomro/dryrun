@@ -23,6 +23,7 @@ import { flushPendingSessionSave, scheduleIncrementalSessionSave } from "@/store
 import { useSessionStore } from "@/store/session-store";
 import { useStrokeStore } from "@/store/stroke-store";
 import { VoiceDock } from "@/components/session/VoiceDock";
+import { ErrorRecoveryBanner } from "@/components/session/ErrorRecoveryBanner";
 import { SubtitleBar } from "@/components/session/SubtitleBar";
 import { StepsDrawer } from "@/components/session/StepsDrawer";
 import { FeedbackSheet } from "@/components/session/FeedbackSheet";
@@ -75,7 +76,30 @@ export function SessionShell({
     if (initialSessionContext) {
       getSharedLiveSession().injectSessionContext(initialSessionContext);
     }
+    if (typeof window !== "undefined") {
+      const guestId = window.localStorage.getItem("dryrun-guest-id");
+      const query = guestId ? `?userId=${encodeURIComponent(`guest:${guestId}`)}` : "";
+      void fetch(`/api/live-quota${query}`, { cache: "no-store" })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data: { quota?: { usedSeconds: number; limitSeconds: number } } | null) => {
+          if (data?.quota) {
+            useLiveStore.getState().setQuotaUsage(data.quota.usedSeconds, data.quota.limitSeconds);
+          }
+        })
+        .catch(() => {});
+    }
   }, [session.id, initialBoardOps, initialSessionContext]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setSettingsOpen(false);
+        setOverlayStepsOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   // Incremental 3s autosave of board ops & timestamped subtitles (flushes on close/unmount)
   useEffect(() => {
@@ -171,6 +195,12 @@ export function SessionShell({
 
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-[var(--chrome)] text-[var(--text)]">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-full focus:bg-[var(--accent-lime)] focus:px-4 focus:py-2 focus:text-xs focus:font-semibold focus:text-[var(--chrome)]"
+      >
+        Skip to whiteboard
+      </a>
       {/* Top Bar */}
       <header className="relative z-30 shrink-0 border-b border-[var(--chrome-border)] bg-[var(--chrome)] px-3 py-2 sm:flex sm:h-14 sm:items-center sm:justify-between sm:px-5 sm:py-0">
         <div className="flex items-center justify-between gap-2 sm:min-w-0 sm:flex-1">
@@ -364,12 +394,19 @@ export function SessionShell({
 
         {/* Center canvas column (paper board + centered subtitle & voice dock) */}
         <div className="relative flex min-w-0 flex-1 flex-col">
-          <main className="flex-1 overflow-y-auto px-2 pt-3 pb-48 sm:px-6 sm:pt-6 sm:pb-44 md:pl-20 lg:px-8">
+          <main
+            id="main-content"
+            tabIndex={-1}
+            className="flex-1 overflow-y-auto px-2 pt-3 pb-48 focus:outline-none sm:px-6 sm:pt-6 sm:pb-44 md:pl-20 lg:px-8"
+          >
             <Board connectStore />
           </main>
 
           {activeFeedbackVariant === null && (
-            <div className="pointer-events-none absolute inset-x-0 bottom-3 z-20 flex flex-col items-center gap-2.5 px-3 sm:bottom-5">
+            <div className="pointer-events-none absolute inset-x-0 bottom-3 z-20 flex flex-col items-center gap-2 px-3 sm:bottom-5">
+              <div className="pointer-events-auto w-full max-w-2xl">
+                <ErrorRecoveryBanner />
+              </div>
               {typedFallbackOpen && (
                 <div className="pointer-events-auto w-full max-w-2xl">
                   <TypedAnswerBox />
@@ -382,7 +419,7 @@ export function SessionShell({
                   onLanguageChange={setSubtitleLang}
                 />
               </div>
-              <div className="pointer-events-auto">
+              <div className="pointer-events-auto w-full max-w-2xl">
                 <VoiceDock status={voiceStatus} onCycleStatus={cycleVoiceStatus} />
               </div>
             </div>

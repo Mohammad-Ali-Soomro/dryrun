@@ -2,6 +2,11 @@ import { create } from "zustand";
 import type { SubtitleLanguage } from "@/lib/curriculum/mock-data";
 import type { LessonPlan, ProblemSpec, VerifyResponse } from "@/lib/gemini/schemas";
 import { DEFAULT_LIVE_VOICE, type LiveVoiceName } from "@/lib/live/config";
+import type { ClassifiedDryRunError, DryRunErrorCode } from "@/lib/live/errors";
+import {
+  DEFAULT_DAILY_LIVE_QUOTA_MINUTES,
+  MAX_LIVE_SESSION_SECONDS,
+} from "@/lib/live/quota-constants";
 import type { LiveSessionSettings, TryFrequencySetting } from "@/lib/live/prompt";
 import type { Trace } from "@/lib/trace/types";
 
@@ -41,9 +46,22 @@ export interface LiveStoreState {
   transcriptHistory: LiveTranscriptEntry[];
   toolLogs: LiveToolLogEntry[];
   ttfaMs: number | null;
+  interruptLatencyMs: number | null;
   resumptionHandle: string | null;
   reconnectCount: number;
   error: string | null;
+  errorCode: DryRunErrorCode | null;
+  errorDetails: ClassifiedDryRunError | null;
+  modelFallbackUsed: string | null;
+
+  // Cost guards & fallback
+  sessionElapsedSeconds: number;
+  sessionMaxSeconds: number;
+  dailyUsedSeconds: number;
+  dailyQuotaSeconds: number;
+  idleDisconnected: boolean;
+  textFallbackMode: boolean;
+  ttsEnabled: boolean;
 
   // Subtitle sync
   subtitleLanguage: SubtitleLanguage;
@@ -72,9 +90,16 @@ export interface LiveStoreState {
   commitCurrentTranscripts: () => void;
   addToolLog: (entry: Omit<LiveToolLogEntry, "id" | "timestamp">) => void;
   setTtfaMs: (ms: number | null) => void;
+  setInterruptLatencyMs: (ms: number | null) => void;
   setResumptionHandle: (handle: string | null) => void;
   incrementReconnectCount: () => void;
-  setError: (error: string | null) => void;
+  setError: (error: string | null, details?: ClassifiedDryRunError | null) => void;
+  setModelFallbackUsed: (model: string | null) => void;
+  setSessionElapsedSeconds: (seconds: number) => void;
+  setQuotaUsage: (usedSeconds: number, limitSeconds: number) => void;
+  setIdleDisconnected: (idleDisconnected: boolean) => void;
+  setTextFallbackMode: (enabled: boolean) => void;
+  setTtsEnabled: (enabled: boolean) => void;
 
   setSubtitleLanguage: (lang: SubtitleLanguage) => void;
   setUrduSubtitle: (urdu: string) => void;
@@ -123,9 +148,21 @@ export const useLiveStore = create<LiveStoreState>((set, get) => ({
   transcriptHistory: [],
   toolLogs: [],
   ttfaMs: null,
+  interruptLatencyMs: null,
   resumptionHandle: null,
   reconnectCount: 0,
   error: null,
+  errorCode: null,
+  errorDetails: null,
+  modelFallbackUsed: null,
+
+  sessionElapsedSeconds: 0,
+  sessionMaxSeconds: MAX_LIVE_SESSION_SECONDS,
+  dailyUsedSeconds: 0,
+  dailyQuotaSeconds: DEFAULT_DAILY_LIVE_QUOTA_MINUTES * 60,
+  idleDisconnected: false,
+  textFallbackMode: false,
+  ttsEnabled: true,
 
   subtitleLanguage: "urdu",
   subtitles: { urdu: "", roman: "", english: "" },
@@ -218,9 +255,27 @@ export const useLiveStore = create<LiveStoreState>((set, get) => ({
     })),
 
   setTtfaMs: (ms) => set({ ttfaMs: ms }),
+  setInterruptLatencyMs: (ms) => set({ interruptLatencyMs: ms }),
   setResumptionHandle: (handle) => set({ resumptionHandle: handle }),
   incrementReconnectCount: () => set((state) => ({ reconnectCount: state.reconnectCount + 1 })),
-  setError: (error) => set({ error, status: error ? "error" : get().status }),
+  setError: (error, details = null) =>
+    set((state) => ({
+      error,
+      errorCode: error ? (details?.code ?? "unknown") : null,
+      errorDetails: error ? details : null,
+      status: error ? "error" : state.status,
+      textFallbackMode: details?.suggestTextFallback ? true : state.textFallbackMode,
+    })),
+  setModelFallbackUsed: (modelFallbackUsed) => set({ modelFallbackUsed }),
+  setSessionElapsedSeconds: (sessionElapsedSeconds) => set({ sessionElapsedSeconds }),
+  setQuotaUsage: (dailyUsedSeconds, dailyQuotaSeconds) =>
+    set({
+      dailyUsedSeconds: Math.max(0, dailyUsedSeconds),
+      dailyQuotaSeconds: Math.max(60, dailyQuotaSeconds),
+    }),
+  setIdleDisconnected: (idleDisconnected) => set({ idleDisconnected }),
+  setTextFallbackMode: (textFallbackMode) => set({ textFallbackMode }),
+  setTtsEnabled: (ttsEnabled) => set({ ttsEnabled }),
 
   setSubtitleLanguage: (subtitleLanguage) => set({ subtitleLanguage }),
   setUrduSubtitle: (urdu) => set((state) => ({ subtitles: { ...state.subtitles, urdu } })),
@@ -292,9 +347,15 @@ export const useLiveStore = create<LiveStoreState>((set, get) => ({
       transcriptHistory: [],
       toolLogs: [],
       ttfaMs: null,
+      interruptLatencyMs: null,
       resumptionHandle: null,
       reconnectCount: 0,
       error: null,
+      errorCode: null,
+      errorDetails: null,
+      modelFallbackUsed: null,
+      sessionElapsedSeconds: 0,
+      idleDisconnected: false,
       subtitles: { urdu: "", roman: "", english: "" },
       activeTryStepId: null,
       activeTryPrompt: null,

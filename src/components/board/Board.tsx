@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import type { BoardAnnotation, BoardBlock } from "@/lib/board/derive";
+import { markToolBlockRendered } from "@/lib/telemetry/instrumentation";
 import { useBoardStore } from "@/store/board-store";
 import { cn } from "@/lib/utils";
 import { AnnotationOverlay } from "./AnnotationOverlay";
@@ -64,16 +65,22 @@ export function Board({
     return () => mq.removeEventListener("change", onChange);
   }, [connectStore, setReducedMotion]);
 
-  // Auto-scroll newest block into view when blocks append
+  // Auto-scroll newest block into view and emit tool_call_to_first_pixel telemetry
   useEffect(() => {
     if (blocks.length > prevBlockCountRef.current) {
+      const newest = blocks[blocks.length - 1];
+      if (newest && typeof requestAnimationFrame === "function") {
+        requestAnimationFrame(() => {
+          markToolBlockRendered(newest.id);
+        });
+      }
       bottomAnchorRef.current?.scrollIntoView({
         behavior: reducedMotion ? "auto" : "smooth",
         block: "nearest",
       });
     }
     prevBlockCountRef.current = blocks.length;
-  }, [blocks.length, reducedMotion]);
+  }, [blocks, blocks.length, reducedMotion]);
 
   return (
     <section

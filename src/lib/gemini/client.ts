@@ -3,6 +3,7 @@ import type { z } from "zod";
 import { zodToGeminiJsonSchema } from "./schemas";
 
 export const DEFAULT_GEMINI_TEXT_MODEL = "gemini-3.8-flash";
+export const FALLBACK_GEMINI_TEXT_MODELS = ["gemini-2.5-flash", "gemini-2.0-flash"] as const;
 export const GEMINI_TIMEOUT_MS = 20_000;
 
 export interface StructuredGenerateParams<T> {
@@ -32,14 +33,69 @@ export class GeminiTimeoutError extends Error {
   }
 }
 
+export class GeminiModelUnavailableError extends Error {
+  public readonly attemptedModels: string[];
+
+  constructor(message: string, attemptedModels: string[] = []) {
+    super(message);
+    this.name = "GeminiModelUnavailableError";
+    this.attemptedModels = attemptedModels;
+  }
+}
+
+export class GeminiInvalidPlanError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "GeminiInvalidPlanError";
+  }
+}
+
 export function getGeminiTextModel(): string {
   const configured = process.env.GEMINI_TEXT_MODEL?.trim();
   return configured || DEFAULT_GEMINI_TEXT_MODEL;
 }
 
+export function getGeminiTextModelCandidates(env: NodeJS.ProcessEnv = process.env): string[] {
+  const primary = env.GEMINI_TEXT_MODEL?.trim() || DEFAULT_GEMINI_TEXT_MODEL;
+  const extraRaw = env.GEMINI_TEXT_FALLBACK_MODELS?.trim() || "";
+  const extra = extraRaw
+    .split(",")
+    .map((m) => m.trim())
+    .filter(Boolean);
+  return Array.from(new Set([primary, ...extra, ...FALLBACK_GEMINI_TEXT_MODELS]));
+}
+
+export function isModelUnavailableError(err: unknown): boolean {
+  const msg = (err instanceof Error ? err.message : String(err ?? "")).toLowerCase();
+  return (
+    msg.includes("not found") ||
+    msg.includes("404") ||
+    msg.includes("503") ||
+    msg.includes("unavailable") ||
+    msg.includes("high demand") ||
+    msg.includes("not supported") ||
+    msg.includes("overloaded")
+  );
+}
+
+export function isSchemaOrJsonError(err: unknown): boolean {
+  if (!err || typeof err !== "object") return false;
+  const name = err instanceof Error ? err.name : "";
+  const msg = (err instanceof Error ? err.message : String(err)).toLowerCase();
+  return (
+    name === "ZodError" ||
+    err instanceof SyntaxError ||
+    msg.includes("json") ||
+    msg.includes("schema") ||
+    msg.includes("unexpected token") ||
+    msg.includes("empty structured response")
+  );
+}
+
 export class LiveGeminiClient implements GeminiClient {
   private readonly ai: GoogleGenAI;
   private readonly model: string;
+  private readonly fallbackModels: string[];
 
   constructor(apiKey?: string, model?: string) {
     if (typeof window !== "undefined") {
@@ -51,30 +107,68 @@ export class LiveGeminiClient implements GeminiClient {
     }
     this.ai = new GoogleGenAI({ apiKey: key });
     this.model = model ?? getGeminiTextModel();
+    this.fallbackModels = Array.from(new Set([this.model, ...getGeminiTextModelCandidates()]));
   }
 
   public async generateStructured<T>(
     params: StructuredGenerateParams<T>,
     signal?: AbortSignal,
   ): Promise<T> {
-    const response = await this.ai.models.generateContent({
-      model: this.model,
-      contents: params.contents,
-      config: {
-        systemInstruction: params.systemInstruction,
-        responseMimeType: "application/json",
-        responseJsonSchema: zodToGeminiJsonSchema(params.schema),
-        abortSignal: signal,
-      },
-    });
+    const attempted: string[] = [];
+    let lastUnavailableErr: unknown = null;
 
-    const text = response.text?.trim();
-    if (!text) {
-      throw new Error("Gemini returned an empty structured response.");
+    for (const candidateModel of this.fallbackModels) {
+      attempted.push(candidateModel);
+      try {
+        const response = await this.ai.models.generateContent({
+          model: candidateModel,
+          contents: params.contents,
+          config: {
+            systemInstruction: params.systemInstruction,
+            responseMimeType: "application/json",
+            responseJsonSchema: zodToGeminiJsonSchema(params.schema),
+            abortSignal: signal,
+          },
+        });
+
+        const text = response.text?.trim();
+        if (!text) {
+          throw new Error("Gemini returned an empty structured response.");
+        }
+
+        const parsedJson = JSON.parse(text) as unknown;
+        return params.schema.parse(parsedJson);
+      } catch (err) {
+        if (isModelUnavailableError(err) && candidateModel !== this.fallbackModels.at(-1)) {
+          lastUnavailableErr = err;
+          console.warn(
+            JSON.stringify({
+              level: "warn",
+              requestId: params.requestId,
+              route: params.route,
+              status: "model_fallback",
+              failedModel: candidateModel,
+              nextModel: this.fallbackModels[this.fallbackModels.indexOf(candidateModel) + 1],
+            }),
+          );
+          continue;
+        }
+        if (isModelUnavailableError(err)) {
+          throw new GeminiModelUnavailableError(
+            `All configured Gemini text models unavailable (${attempted.join(", ")}).`,
+            attempted,
+          );
+        }
+        throw err;
+      }
     }
 
-    const parsedJson = JSON.parse(text) as unknown;
-    return params.schema.parse(parsedJson);
+    throw new GeminiModelUnavailableError(
+      lastUnavailableErr instanceof Error
+        ? lastUnavailableErr.message
+        : `All configured Gemini text models unavailable (${attempted.join(", ")}).`,
+      attempted,
+    );
   }
 }
 
@@ -139,10 +233,18 @@ export async function generateStructuredWithRetry<T>(
         }),
       );
 
-      if (err instanceof GeminiConfigError) {
+      if (err instanceof GeminiConfigError || err instanceof GeminiModelUnavailableError) {
         throw err;
       }
     }
+  }
+
+  if (isSchemaOrJsonError(lastError)) {
+    throw new GeminiInvalidPlanError(
+      lastError instanceof Error
+        ? `Invalid structured JSON after retry: ${lastError.message}`
+        : "Invalid structured JSON response after retry.",
+    );
   }
 
   throw lastError;

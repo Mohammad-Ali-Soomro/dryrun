@@ -1,6 +1,11 @@
 import { NextResponse } from "next/server";
 import { ZodError, type z } from "zod";
-import { GeminiConfigError, GeminiTimeoutError } from "./client";
+import {
+  GeminiConfigError,
+  GeminiInvalidPlanError,
+  GeminiModelUnavailableError,
+  GeminiTimeoutError,
+} from "./client";
 import { apiRateLimiter, getClientIp } from "./rate-limit";
 
 export async function handleGeminiApiPost<TInput, TOutput>(
@@ -61,11 +66,31 @@ export async function handleGeminiApiPost<TInput, TOutput>(
       }),
     );
 
-    if (err instanceof GeminiConfigError) {
-      return NextResponse.json({ error: err.message, requestId }, { status: 503, headers });
+    if (err instanceof GeminiConfigError || err instanceof GeminiModelUnavailableError) {
+      return NextResponse.json(
+        {
+          error: err.message,
+          code: err instanceof GeminiModelUnavailableError ? "MODEL_UNAVAILABLE" : "CONFIG_ERROR",
+          requestId,
+        },
+        { status: 503, headers },
+      );
+    }
+    if (err instanceof GeminiInvalidPlanError) {
+      return NextResponse.json(
+        {
+          error: err.message,
+          code: "INVALID_PLAN_JSON",
+          requestId,
+        },
+        { status: 422, headers },
+      );
     }
     if (err instanceof GeminiTimeoutError) {
-      return NextResponse.json({ error: err.message, requestId }, { status: 504, headers });
+      return NextResponse.json(
+        { error: err.message, code: "TIMEOUT", requestId },
+        { status: 504, headers },
+      );
     }
     return NextResponse.json(
       {

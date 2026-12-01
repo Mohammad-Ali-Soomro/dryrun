@@ -1,5 +1,6 @@
 import { captureStudentWork, type CapturedStudentWork } from "@/lib/board/capture";
 import type { VerifyRequest, VerifyResponse } from "@/lib/gemini/schemas";
+import { recordTelemetryMetric } from "@/lib/telemetry/instrumentation";
 import { getSharedPacedBoard, type PacedBoardController } from "./paced-board";
 import { useLiveStore } from "@/store/live-store";
 import { usePersistenceStore } from "@/store/persistence-store";
@@ -195,12 +196,21 @@ export async function submitPracticeStep(
     };
   } else {
     const verifyFn = params.verifyStudentStep ?? defaultVerifyStudentWork;
+    const verifyStart = typeof performance !== "undefined" ? performance.now() : Date.now();
     verifyResult = await verifyFn({
       lessonPlanStepId: stepId,
       expectedStep,
       ...(work.pngBase64 ? { pngBase64: work.pngBase64 } : {}),
       ...(work.typedText.trim() ? { typedText: work.typedText.trim() } : {}),
       context: liveStore.problemSpec?.question ?? "",
+    });
+    const verifyElapsed = Math.max(
+      1,
+      (typeof performance !== "undefined" ? performance.now() : Date.now()) - verifyStart,
+    );
+    recordTelemetryMetric("verify_latency", verifyElapsed, {
+      sessionId: liveStore.problemSpec?.topic ?? null,
+      metadata: { stepId, verdict: verifyResult.verdict },
     });
   }
 

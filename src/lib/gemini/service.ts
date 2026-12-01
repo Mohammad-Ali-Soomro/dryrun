@@ -47,7 +47,7 @@ export function inferTraceFromProblem(problem: ProblemSpec): {
     [/bubblesort|bubble sort/, "bubbleSort"],
     [/selectionsort|selection sort/, "selectionSort"],
     [/insertionsort|insertion sort/, "insertionSort"],
-    [/binary search/, "binarySearch"],
+    [/binary search(?! tree)/, "binarySearch"],
     [/\bbfs\b|breadth[- ]first/, "bfs"],
     [/\bdfs\b|depth[- ]first/, "dfs"],
     [/\bprim\b/, "prim"],

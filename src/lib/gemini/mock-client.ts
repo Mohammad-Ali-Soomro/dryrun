@@ -1,3 +1,4 @@
+import { listTraceEngines } from "@/lib/trace/registry";
 import type { GeminiClient, StructuredGenerateParams } from "./client";
 
 export interface MockGeminiClientOptions {
@@ -34,6 +35,68 @@ export class MockGeminiClient implements GeminiClient {
         typeof params.contents === "string" ? params.contents : JSON.stringify(params.contents);
       const wantsDijkstra = /dijkstra/i.test(promptText);
       const wantsQuick = /quicksort|lomuto/i.test(promptText);
+      const lowerPrompt = promptText.toLowerCase();
+
+      const aliasRules: [RegExp, string, string][] = [
+        [/hoare/, "quickSortHoare", "Sorting"],
+        [/merge\s*sort|mergesort/, "mergeSort", "Algorithms"],
+        [/heap\s*sort|heapsort/, "heapSort", "Algorithms"],
+        [/bubble\s*sort|bubblesort/, "bubbleSort", "DSA"],
+        [/selection\s*sort|selectionsort/, "selectionSort", "DSA"],
+        [/insertion\s*sort|insertionsort/, "insertionSort", "DSA"],
+        [/binary\s*search(?!\s+tree)/, "binarySearch", "DSA"],
+        [/\bbfs\b|breadth[- ]first/, "bfs", "Algorithms"],
+        [/\bdfs\b|depth[- ]first/, "dfs", "Algorithms"],
+        [/\bprim\b|prim's/, "prim", "Algorithms"],
+        [/kruskal/, "kruskal", "Algorithms"],
+        [/bellman/, "bellmanFord", "Algorithms"],
+        [/topological|kahn/, "topologicalSort", "Algorithms"],
+        [/\bavl\b/, "avl", "DSA"],
+        [/\bbst\b|binary search tree/, "bst", "DSA"],
+        [/heap\s*ops|max[- ]heap|min[- ]heap/, "heapOps", "DSA"],
+        [/hash\s*table|linear\s*probing/, "hashTable", "DSA"],
+        [/knapsack/, "knapsackDP", "Algorithms"],
+        [/\blcs\b|longest common subsequence/, "lcsDP", "Algorithms"],
+        [/big[- ]?o|loop complexity/, "bigOCounting", "Algorithms"],
+        [/\bfcfs\b|first come first/, "fcfs", "OS"],
+        [/\bsjf\b|shortest job first/, "sjf", "OS"],
+        [/\bsrtf\b/, "srtf", "OS"],
+        [/round[- ]robin/, "roundRobin", "OS"],
+        [/fifo\s*page/, "fifoPage", "OS"],
+        [/lru\s*page|least recently used/, "lruPage", "OS"],
+        [/optimal\s*page|belady/, "optimalPage", "OS"],
+        [/banker/, "bankersAlgorithm", "OS"],
+        [/sstf/, "sstfDisk", "OS"],
+        [/\bnfa\b.*dfa|subset construction/, "nfaToDfa", "TOC"],
+        [/first.*follow/, "firstFollow", "Compilers"],
+        [/ll\(1\)/, "ll1Table", "Compilers"],
+        [/k-?map|karnaugh/, "truthTableKMap", "Digital Logic"],
+        [/subnet|cidr/, "subnettingCidr", "Computer Networks"],
+        [/b\+[- ]?tree|bplus/, "bPlusTree", "DBMS"],
+        [/a\*|a-star/, "aStar", "AI"],
+        [/minimax|alpha[- ]?beta/, "minimaxAlphaBeta", "AI"],
+        [/k-?means|kmeans/, "kMeans", "ML"],
+        [/perceptron/, "perceptron", "ML"],
+        [/gradient\s*descent/, "gradientDescent", "ML"],
+        [/naive\s*bayes/, "naiveBayes", "ML"],
+      ];
+
+      let matchedEngine = null as ReturnType<typeof listTraceEngines>[number] | null;
+      let matchedSubject = "Algorithms";
+      if (!wantsDijkstra && !wantsQuick) {
+        const allEngines = listTraceEngines();
+        for (const [regex, engName, subj] of aliasRules) {
+          if (regex.test(lowerPrompt)) {
+            matchedEngine = allEngines.find((e) => e.name === engName) ?? null;
+            matchedSubject = subj;
+            if (matchedEngine) break;
+          }
+        }
+        if (!matchedEngine) {
+          const direct = allEngines.find((e) => lowerPrompt.includes(e.name.toLowerCase()));
+          if (direct) matchedEngine = direct;
+        }
+      }
 
       const mockSpec = wantsDijkstra
         ? {
@@ -72,15 +135,28 @@ export class MockGeminiClient implements GeminiClient {
                 input: { values: [8, 3, 7, 1, 5] },
               },
             }
-          : {
-              subject: "Algorithms",
-              topic: "Asymptotic Analysis",
-              question: "Solve the recurrence T(n) = 2T(n/2) + n.",
-              marks: 5,
-              givens: ["a = 2, b = 2, f(n) = n"],
-              kind: "derivation",
-              suggestedTrace: null,
-            };
+          : matchedEngine
+            ? {
+                subject: matchedSubject,
+                topic: matchedEngine.label,
+                question: promptText,
+                marks: 10,
+                givens: [`Trace engine: ${matchedEngine.name}`],
+                kind: "trace",
+                suggestedTrace: {
+                  name: matchedEngine.name,
+                  input: matchedEngine.defaultInput as Record<string, unknown>,
+                },
+              }
+            : {
+                subject: "Algorithms",
+                topic: "Asymptotic Analysis",
+                question: "Solve the recurrence T(n) = 2T(n/2) + n.",
+                marks: 5,
+                givens: ["a = 2, b = 2, f(n) = n"],
+                kind: "derivation",
+                suggestedTrace: null,
+              };
 
       return params.schema.parse(mockSpec);
     }

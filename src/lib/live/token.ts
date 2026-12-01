@@ -1,9 +1,13 @@
 import { GoogleGenAI, type AuthToken } from "@google/genai";
-import { GeminiConfigError } from "@/lib/gemini/client";
+import {
+  GeminiConfigError,
+  GeminiModelUnavailableError,
+  isModelUnavailableError,
+} from "@/lib/gemini/client";
 import {
   buildEphemeralTokenConfig,
   DEFAULT_LIVE_VOICE,
-  getLiveModelName,
+  getLiveModelCandidates,
   type BuildAuthTokenOptions,
 } from "./config";
 
@@ -13,6 +17,8 @@ export interface LiveTokenResult {
   voiceName: string;
   expireTime: string;
   newSessionExpireTime: string;
+  liveBaseUrl?: string;
+  fallbackFromModel?: string;
 }
 
 export interface AuthTokenCreator {
@@ -21,7 +27,8 @@ export interface AuthTokenCreator {
 
 /**
  * Create a short-lived, single-use ephemeral token locked to GEMINI_LIVE_MODEL
- * and our LiveConnectConfig constraints. Never callable from the browser.
+ * (auto-falling back through configured fallback Live model ids on unavailability).
+ * Never callable from the browser.
  */
 export async function createLiveEphemeralToken(
   options: BuildAuthTokenOptions & {
@@ -33,13 +40,27 @@ export async function createLiveEphemeralToken(
     throw new GeminiConfigError("Live ephemeral tokens can only be created on the server.");
   }
 
-  const model = options.model?.trim() || getLiveModelName();
   const voiceName = options.voiceName?.trim() || DEFAULT_LIVE_VOICE;
-  const tokenConfig = buildEphemeralTokenConfig({
-    ...options,
-    model,
-    voiceName,
-  });
+  const fakeLiveUrl = process.env.DRYRUN_FAKE_LIVE_URL?.trim();
+  const candidates = getLiveModelCandidates(process.env, options.model);
+  const primaryModel = candidates[0]!;
+
+  if (fakeLiveUrl && !options.tokenCreator) {
+    const tokenConfig = buildEphemeralTokenConfig({
+      ...options,
+      model: primaryModel,
+      voiceName,
+    });
+    return {
+      token: `auth_tokens/fake-live-${crypto.randomUUID().slice(0, 8)}`,
+      model: primaryModel,
+      voiceName,
+      expireTime: tokenConfig.expireTime ?? new Date(Date.now() + 30 * 60_000).toISOString(),
+      newSessionExpireTime:
+        tokenConfig.newSessionExpireTime ?? new Date(Date.now() + 60_000).toISOString(),
+      liveBaseUrl: fakeLiveUrl,
+    };
+  }
 
   let creator = options.tokenCreator;
   if (!creator) {
@@ -56,18 +77,47 @@ export async function createLiveEphemeralToken(
     };
   }
 
-  const created = await creator.create(tokenConfig);
-  const token = created.name?.trim();
-  if (!token) {
-    throw new Error("Gemini Live returned an empty ephemeral token.");
+  const attempted: string[] = [];
+  for (const model of candidates) {
+    attempted.push(model);
+    const tokenConfig = buildEphemeralTokenConfig({
+      ...options,
+      model,
+      voiceName,
+    });
+
+    try {
+      const created = await creator.create(tokenConfig);
+      const token = created.name?.trim();
+      if (!token) {
+        throw new Error("Gemini Live returned an empty ephemeral token.");
+      }
+
+      return {
+        token,
+        model,
+        voiceName,
+        expireTime: tokenConfig.expireTime ?? new Date(Date.now() + 30 * 60_000).toISOString(),
+        newSessionExpireTime:
+          tokenConfig.newSessionExpireTime ?? new Date(Date.now() + 60_000).toISOString(),
+        ...(model !== primaryModel ? { fallbackFromModel: primaryModel } : {}),
+      };
+    } catch (err) {
+      if (isModelUnavailableError(err) && model !== candidates.at(-1)) {
+        continue;
+      }
+      if (isModelUnavailableError(err)) {
+        throw new GeminiModelUnavailableError(
+          `All configured Gemini Live models unavailable (${attempted.join(", ")}).`,
+          attempted,
+        );
+      }
+      throw err;
+    }
   }
 
-  return {
-    token,
-    model,
-    voiceName,
-    expireTime: tokenConfig.expireTime ?? new Date(Date.now() + 30 * 60_000).toISOString(),
-    newSessionExpireTime:
-      tokenConfig.newSessionExpireTime ?? new Date(Date.now() + 60_000).toISOString(),
-  };
+  throw new GeminiModelUnavailableError(
+    `All configured Gemini Live models unavailable (${attempted.join(", ")}).`,
+    attempted,
+  );
 }

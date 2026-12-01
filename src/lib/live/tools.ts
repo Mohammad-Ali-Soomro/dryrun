@@ -4,6 +4,7 @@ import type { AnnotationKind, BoardOp, InkColor, TextStyle } from "@/lib/board/o
 import type { VerifyRequest, VerifyResponse } from "@/lib/gemini/schemas";
 import { getTraceEngine, runTrace } from "@/lib/trace/registry";
 import { useLiveStore } from "@/store/live-store";
+import { markToolCallEnqueued } from "@/lib/telemetry/instrumentation";
 import { getSharedPacedBoard, type PacedBoardController } from "./paced-board";
 import { openPracticeTryStep, submitPracticeStep } from "./practice-actions";
 import { LIVE_TOOL_DECLARATIONS, LIVE_TOOL_NAMES } from "./tool-declarations";
@@ -62,6 +63,7 @@ function enqueueBoardOp(
   board: PacedBoardController,
   op: BoardOp,
 ): { ok: true; blockId: string; queued: boolean; held: boolean; pendingCount: number } {
+  markToolCallEnqueued(op.id);
   const res = board.enqueue(op);
   return {
     ok: true,

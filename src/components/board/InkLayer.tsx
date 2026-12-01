@@ -162,7 +162,11 @@ export function InkLayer({ containerRef, blocks }: InkLayerProps) {
     if (activeTool === "eraser") {
       activePointerIdRef.current = e.pointerId;
       isErasingRef.current = true;
-      e.currentTarget.setPointerCapture(e.pointerId);
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {
+        // Ignore if pointer is not actively tracked by browser (e.g. synthetic test events).
+      }
       const hitId = findHitStrokeId(strokes, pt[0], pt[1]);
       if (hitId) {
         eraseStroke(hitId);
@@ -171,7 +175,11 @@ export function InkLayer({ containerRef, blocks }: InkLayerProps) {
     }
 
     activePointerIdRef.current = e.pointerId;
-    e.currentTarget.setPointerCapture(e.pointerId);
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // Ignore if pointer is not actively tracked by browser (e.g. synthetic test events).
+    }
     useSessionStore.getState().notifyStudentWriting();
     draftPointsRef.current = [pt];
     draftMetaRef.current = {

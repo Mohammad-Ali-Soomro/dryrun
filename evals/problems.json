@@ -1,0 +1,234 @@
+[
+  {
+    "id": "eval-01",
+    "course": "Algorithms",
+    "expectedTraceEngine": "dijkstra",
+    "prompt": "Run Dijkstra shortest path algorithm from start vertex A and report final distances.",
+    "expectedFinalAnswer": { "distances": { "A": 0, "B": 2, "C": 3, "D": 5 } }
+  },
+  {
+    "id": "eval-02",
+    "course": "DSA",
+    "expectedTraceEngine": "quickSortLomuto",
+    "prompt": "Trace QuickSort using Lomuto partition on [8, 3, 7, 1, 5].",
+    "expectedFinalAnswer": { "sorted": [1, 3, 5, 7, 8] }
+  },
+  {
+    "id": "eval-03",
+    "course": "DSA",
+    "expectedTraceEngine": "bubbleSort",
+    "prompt": "Dry run Bubble Sort on [5, 1, 4, 2, 8] and state the sorted array and swaps.",
+    "expectedFinalAnswer": { "sorted": [1, 2, 4, 5, 8], "comparisons": 9, "swaps": 4 }
+  },
+  {
+    "id": "eval-04",
+    "course": "DSA",
+    "expectedTraceEngine": "selectionSort",
+    "prompt": "Trace Selection Sort on [64, 25, 12, 22, 11] and count total swaps.",
+    "expectedFinalAnswer": { "sorted": [11, 12, 22, 25, 64], "swaps": 3 }
+  },
+  {
+    "id": "eval-05",
+    "course": "DSA",
+    "expectedTraceEngine": "insertionSort",
+    "prompt": "Perform Insertion Sort dry run on [12, 11, 13, 5, 6] and report shifts.",
+    "expectedFinalAnswer": { "sorted": [5, 6, 11, 12, 13], "shifts": 7 }
+  },
+  {
+    "id": "eval-06",
+    "course": "Algorithms",
+    "expectedTraceEngine": "mergeSort",
+    "prompt": "Trace Merge Sort divide-and-conquer sorting on [38, 27, 43, 3, 9, 82, 10].",
+    "expectedFinalAnswer": { "sorted": [3, 9, 10, 27, 38, 43, 82] }
+  },
+  {
+    "id": "eval-07",
+    "course": "Algorithms",
+    "expectedTraceEngine": "heapSort",
+    "prompt": "Run Heap Sort step by step on [4, 10, 3, 5, 1].",
+    "expectedFinalAnswer": { "sorted": [1, 3, 4, 5, 10] }
+  },
+  {
+    "id": "eval-08",
+    "course": "DSA",
+    "expectedTraceEngine": "binarySearch",
+    "prompt": "Trace Binary Search for target 23 in sorted array [2, 5, 8, 12, 16, 23, 38, 56].",
+    "expectedFinalAnswer": { "index": 5 }
+  },
+  {
+    "id": "eval-09",
+    "course": "Algorithms",
+    "expectedTraceEngine": "bfs",
+    "prompt": "Run Breadth-First Search (BFS) from node A and find hop distances.",
+    "expectedFinalAnswer": {
+      "order": ["A", "B", "C", "D", "E"],
+      "distances": { "A": 0, "B": 1, "C": 1, "D": 2, "E": 2 }
+    }
+  },
+  {
+    "id": "eval-10",
+    "course": "Algorithms",
+    "expectedTraceEngine": "dfs",
+    "prompt": "Execute Depth-First Search (DFS) traversal starting at A.",
+    "expectedFinalAnswer": { "order": ["A", "B", "D", "E", "C"] }
+  },
+  {
+    "id": "eval-11",
+    "course": "Algorithms",
+    "expectedTraceEngine": "prim",
+    "prompt": "Construct Minimum Spanning Tree using Prim's algorithm from vertex A.",
+    "expectedFinalAnswer": { "totalWeight": 6 }
+  },
+  {
+    "id": "eval-12",
+    "course": "Algorithms",
+    "expectedTraceEngine": "kruskal",
+    "prompt": "Find MST total weight using Kruskal's algorithm with Union-Find.",
+    "expectedFinalAnswer": { "totalWeight": 7 }
+  },
+  {
+    "id": "eval-13",
+    "course": "Algorithms",
+    "expectedTraceEngine": "bellmanFord",
+    "prompt": "Run Bellman-Ford shortest paths with negative weights from S.",
+    "expectedFinalAnswer": {
+      "distances": { "S": 0, "A": 3, "B": 5, "C": 6 },
+      "hasNegativeCycle": false
+    }
+  },
+  {
+    "id": "eval-14",
+    "course": "Algorithms",
+    "expectedTraceEngine": "topologicalSort",
+    "prompt": "Find a valid topological sort order using Kahn's in-degree algorithm.",
+    "expectedFinalAnswer": { "order": ["A", "B", "C", "D", "E"], "hasCycle": false }
+  },
+  {
+    "id": "eval-15",
+    "course": "DSA",
+    "expectedTraceEngine": "bst",
+    "prompt": "Insert keys into Binary Search Tree (BST), delete 30, and list inorder traversal.",
+    "expectedFinalAnswer": { "traversal": [20, 40, 50, 60, 70, 80], "rootValue": 50 }
+  },
+  {
+    "id": "eval-16",
+    "course": "DSA",
+    "expectedTraceEngine": "avl",
+    "prompt": "Insert [10, 20, 30, 40, 50, 25] into an AVL tree and state rootValue and height.",
+    "expectedFinalAnswer": {
+      "rootValue": 30,
+      "height": 3,
+      "inorder": [10, 20, 25, 30, 40, 50]
+    }
+  },
+  {
+    "id": "eval-17",
+    "course": "DSA",
+    "expectedTraceEngine": "hashTable",
+    "prompt": "Trace Hash Table with linear probing mod 7 for [50, 700, 76, 85, 92, 73].",
+    "expectedFinalAnswer": { "table": [700, 50, 85, 92, 73, null, 76], "collisions": 4 }
+  },
+  {
+    "id": "eval-18",
+    "course": "Algorithms",
+    "expectedTraceEngine": "knapsackDP",
+    "prompt": "Solve 0/1 Knapsack dynamic programming table for capacity W=5.",
+    "expectedFinalAnswer": { "maxValue": 7, "selectedItems": [1, 2] }
+  },
+  {
+    "id": "eval-19",
+    "course": "Algorithms",
+    "expectedTraceEngine": "lcsDP",
+    "prompt": "Compute Longest Common Subsequence (LCS) length for ABCBDAB and BDCAB.",
+    "expectedFinalAnswer": { "length": 4 }
+  },
+  {
+    "id": "eval-20",
+    "course": "Algorithms",
+    "expectedTraceEngine": "bigOCounting",
+    "prompt": "Analyze nested loop complexity with Big-O counting rule.",
+    "expectedFinalAnswer": { "bigO": "O(n log n)" }
+  },
+  {
+    "id": "eval-21",
+    "course": "OS",
+    "expectedTraceEngine": "fcfs",
+    "prompt": "Compute FCFS CPU scheduling average waiting and turnaround time.",
+    "expectedFinalAnswer": { "avgWaiting": 2.67, "avgTurnaround": 5.33 }
+  },
+  {
+    "id": "eval-22",
+    "course": "OS",
+    "expectedTraceEngine": "sjf",
+    "prompt": "Run non-preemptive SJF scheduling and report average waiting time.",
+    "expectedFinalAnswer": { "avgWaiting": 3.67 }
+  },
+  {
+    "id": "eval-23",
+    "course": "OS",
+    "expectedTraceEngine": "srtf",
+    "prompt": "Trace preemptive SRTF CPU scheduling average waiting time.",
+    "expectedFinalAnswer": { "avgWaiting": 2.67 }
+  },
+  {
+    "id": "eval-24",
+    "course": "OS",
+    "expectedTraceEngine": "roundRobin",
+    "prompt": "Draw Round-Robin Gantt schedule with quantum q=2.",
+    "expectedFinalAnswer": {
+      "gantt": [
+        { "processId": "P1", "start": 0, "end": 2 },
+        { "processId": "P2", "start": 2, "end": 4 },
+        { "processId": "P3", "start": 4, "end": 5 },
+        { "processId": "P1", "start": 5, "end": 7 },
+        { "processId": "P2", "start": 7, "end": 8 },
+        { "processId": "P1", "start": 8, "end": 9 }
+      ]
+    }
+  },
+  {
+    "id": "eval-25",
+    "course": "OS",
+    "expectedTraceEngine": "fifoPage",
+    "prompt": "Simulate FIFO page replacement with 3 frames and count page faults.",
+    "expectedFinalAnswer": { "faults": 7, "hits": 1 }
+  },
+  {
+    "id": "eval-26",
+    "course": "OS",
+    "expectedTraceEngine": "lruPage",
+    "prompt": "Simulate LRU page replacement with 3 frames and count page faults and hits.",
+    "expectedFinalAnswer": { "faults": 6, "hits": 2 }
+  },
+  {
+    "id": "eval-27",
+    "course": "OS",
+    "expectedTraceEngine": "bankersAlgorithm",
+    "prompt": "Run Banker's Algorithm deadlock avoidance to verify safe sequence.",
+    "expectedFinalAnswer": { "safe": true, "safeSequence": ["P1", "P3", "P4", "P0", "P2"] }
+  },
+  {
+    "id": "eval-28",
+    "course": "AI",
+    "expectedTraceEngine": "aStar",
+    "prompt": "Find optimal path from S to G using A* search algorithm.",
+    "expectedFinalAnswer": { "path": ["S", "A", "C", "G"], "totalCost": 5 }
+  },
+  {
+    "id": "eval-29",
+    "course": "AI",
+    "expectedTraceEngine": "minimaxAlphaBeta",
+    "prompt": "Evaluate game tree with Minimax Alpha-Beta pruning and identify pruned nodes.",
+    "expectedFinalAnswer": { "value": 3, "bestLeafId": "L1", "prunedIds": ["M2"] }
+  },
+  {
+    "id": "eval-30",
+    "course": "ML",
+    "expectedTraceEngine": "naiveBayes",
+    "prompt": "Classify text message using Naive Bayes posteriors for Spam vs Ham.",
+    "expectedFinalAnswer": {
+      "posteriors": { "Spam": 0.9589, "Ham": 0.0411 },
+      "predictedClass": "Spam"
+    }
+  }
+]

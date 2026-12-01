@@ -8,6 +8,10 @@ import { USTAD_SYSTEM_INSTRUCTION } from "./prompt";
 import { LIVE_TOOL_DECLARATIONS } from "./tool-declarations";
 
 export const DEFAULT_LIVE_MODEL = "gemini-3.8-live";
+export const FALLBACK_LIVE_MODELS = [
+  "gemini-2.5-flash-native-audio-preview-09-2025",
+  "gemini-2.0-flash-live-001",
+] as const;
 export const DEFAULT_LIVE_VOICE = "Charon";
 
 export const AVAILABLE_CALM_MALE_VOICES = [
@@ -34,6 +38,19 @@ export interface BuildLiveConfigOptions {
 
 export function getLiveModelName(env: NodeJS.ProcessEnv = process.env): string {
   return env.GEMINI_LIVE_MODEL?.trim() || DEFAULT_LIVE_MODEL;
+}
+
+export function getLiveModelCandidates(
+  env: NodeJS.ProcessEnv = process.env,
+  preferredModel?: string,
+): string[] {
+  const primary = preferredModel?.trim() || getLiveModelName(env);
+  const extraRaw = env.GEMINI_LIVE_FALLBACK_MODELS?.trim() || "";
+  const extra = extraRaw
+    .split(",")
+    .map((m) => m.trim())
+    .filter(Boolean);
+  return Array.from(new Set([primary, ...extra, ...FALLBACK_LIVE_MODELS]));
 }
 
 /**

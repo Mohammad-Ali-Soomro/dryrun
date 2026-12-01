@@ -10,8 +10,10 @@ import {
 } from "@google/genai";
 import type { CapturedStudentWork } from "@/lib/board/capture";
 import type { VerifyRequest, VerifyResponse } from "@/lib/gemini/schemas";
+import { recordTelemetryMetric } from "@/lib/telemetry/instrumentation";
 import { buildLiveConnectConfig, DEFAULT_LIVE_VOICE, type LiveVoiceName } from "./config";
 import { AudioPlaybackQueue } from "./audio-queue";
+import { classifyLiveOrApiError } from "./errors";
 import { getSharedPacedBoard, type PacedBoardController } from "./paced-board";
 import {
   computeRmsLevel,
@@ -22,9 +24,11 @@ import {
   Pcm16Chunker,
 } from "./pcm";
 import { buildSessionContextText, type SessionContextPayload } from "./prompt";
+import { IDLE_DISCONNECT_SECONDS, MAX_LIVE_SESSION_SECONDS } from "./quota-constants";
 import { SubtitleTransliterator } from "./subtitles";
 import { executeLiveToolCall } from "./tools";
 import { useLiveStore } from "@/store/live-store";
+import { usePersistenceStore } from "@/store/persistence-store";
 import { useSessionStore } from "@/store/session-store";
 
 export interface LiveTokenResponse {
@@ -33,6 +37,32 @@ export interface LiveTokenResponse {
   voiceName: string;
   expireTime: string;
   newSessionExpireTime: string;
+  liveBaseUrl?: string;
+  fallbackFromModel?: string;
+  quota?: {
+    usedSeconds: number;
+    limitSeconds: number;
+    remainingSeconds: number;
+    exceeded: boolean;
+  };
+}
+
+export class LiveHttpError extends Error {
+  public readonly statusCode: number;
+  public readonly code?: string;
+  public readonly retryAfterSeconds?: number;
+
+  constructor(
+    message: string,
+    statusCode: number,
+    opts: { code?: string; retryAfterSeconds?: number } = {},
+  ) {
+    super(message);
+    this.name = "LiveHttpError";
+    this.statusCode = statusCode;
+    this.code = opts.code;
+    this.retryAfterSeconds = opts.retryAfterSeconds;
+  }
 }
 
 export type ToolCallHandler = (
@@ -43,6 +73,8 @@ export interface LiveSessionOptions {
   voiceName?: LiveVoiceName;
   systemInstruction?: string;
   silenceDurationMs?: number;
+  maxSessionSeconds?: number;
+  idleDisconnectSeconds?: number;
   boardController?: PacedBoardController;
   subtitleTransliterator?: SubtitleTransliterator;
   verifyStudentStep?: (req: VerifyRequest) => Promise<VerifyResponse>;
@@ -51,10 +83,13 @@ export interface LiveSessionOptions {
   fetchToken?: (opts: {
     voiceName: LiveVoiceName;
     resumptionHandle?: string | null;
+    userId?: string | null;
   }) => Promise<LiveTokenResponse>;
+  reportQuotaDelta?: (deltaSeconds: number, userId?: string | null) => Promise<void>;
   connectSdk?: (params: {
     apiKey: string;
     model: string;
+    liveBaseUrl?: string;
     config: LiveConnectConfig;
     callbacks: LiveCallbacks;
   }) => Promise<Session>;
@@ -63,35 +98,112 @@ export interface LiveSessionOptions {
 
 const SPEECH_ACTIVITY_THRESHOLD = 0.1;
 
+function getOrCreateQuotaUserId(): string | null {
+  try {
+    const authUser = usePersistenceStore.getState().user;
+    if (authUser?.id) return `user:${authUser.id}`;
+  } catch {
+    // Ignore store access outside browser context
+  }
+  if (typeof window === "undefined") return null;
+  try {
+    const key = "dryrun-guest-id";
+    let guestId = window.localStorage.getItem(key);
+    if (!guestId) {
+      guestId =
+        typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+          ? crypto.randomUUID().slice(0, 12)
+          : `${Date.now().toString(36)}`;
+      window.localStorage.setItem(key, guestId);
+    }
+    return `guest:${guestId}`;
+  } catch {
+    return null;
+  }
+}
+
 async function defaultFetchToken(opts: {
   voiceName: LiveVoiceName;
   resumptionHandle?: string | null;
+  userId?: string | null;
 }): Promise<LiveTokenResponse> {
   const params = new URLSearchParams();
   params.set("voice", opts.voiceName);
   if (opts.resumptionHandle) {
     params.set("resumptionHandle", opts.resumptionHandle);
   }
+  if (opts.userId) {
+    params.set("userId", opts.userId);
+  }
   const res = await fetch(`/api/live-token?${params.toString()}`, {
     method: "GET",
     cache: "no-store",
   });
-  const payload = (await res.json()) as LiveTokenResponse & { error?: string };
+  const payload = (await res.json()) as LiveTokenResponse & {
+    error?: string;
+    code?: string;
+    retryAfterSeconds?: number;
+    quota?: LiveTokenResponse["quota"];
+  };
+  if (payload.quota) {
+    useLiveStore.getState().setQuotaUsage(payload.quota.usedSeconds, payload.quota.limitSeconds);
+  }
   if (!res.ok) {
-    throw new Error(payload.error || `Failed to mint live token (${res.status}).`);
+    const retryHeader = res.headers.get("retry-after");
+    const retryAfter =
+      payload.retryAfterSeconds ?? (retryHeader ? Number(retryHeader) || undefined : undefined);
+    throw new LiveHttpError(
+      payload.error || `Failed to mint live token (${res.status}).`,
+      res.status,
+      { code: payload.code, retryAfterSeconds: retryAfter },
+    );
   }
   return payload;
+}
+
+async function defaultReportQuotaDelta(
+  deltaSeconds: number,
+  userId?: string | null,
+): Promise<void> {
+  if (deltaSeconds <= 0 || typeof fetch === "undefined") return;
+  try {
+    const res = await fetch("/api/live-quota", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        deltaSeconds: Math.round(deltaSeconds),
+        ...(userId ? { userId } : {}),
+      }),
+      keepalive: true,
+    });
+    if (res.ok) {
+      const payload = (await res.json()) as {
+        quota?: { usedSeconds: number; limitSeconds: number };
+      };
+      if (payload.quota) {
+        useLiveStore
+          .getState()
+          .setQuotaUsage(payload.quota.usedSeconds, payload.quota.limitSeconds);
+      }
+    }
+  } catch {
+    // Best-effort quota telemetry
+  }
 }
 
 async function defaultConnectSdk(params: {
   apiKey: string;
   model: string;
+  liveBaseUrl?: string;
   config: LiveConnectConfig;
   callbacks: LiveCallbacks;
 }): Promise<Session> {
   const ai = new GoogleGenAI({
     apiKey: params.apiKey,
-    httpOptions: { apiVersion: "v1alpha" },
+    httpOptions: {
+      apiVersion: "v1alpha",
+      ...(params.liveBaseUrl ? { baseUrl: params.liveBaseUrl } : {}),
+    },
   });
   return ai.live.connect({
     model: params.model,
@@ -118,6 +230,10 @@ export class LiveSession {
   private firstAudioRecordedForTurn = false;
   private pendingSessionContext: SessionContextPayload | null = null;
   private contextInjectedForSession = false;
+  private sessionStartedMs: number | null = null;
+  private lastActivityMs: number | null = null;
+  private lastReportedQuotaSeconds = 0;
+  private watchdogTimer: ReturnType<typeof setInterval> | null = null;
 
   constructor(options: LiveSessionOptions = {}) {
     this.options = options;
@@ -192,21 +308,34 @@ export class LiveSession {
     this.manuallyStopped = false;
     this.subtitleTransliterator.reset();
     store.setError(null);
+    store.setIdleDisconnected(false);
+    store.setTextFallbackMode(false);
+    store.setModelFallbackUsed(null);
+    store.setSessionElapsedSeconds(0);
     store.setVoiceName(voiceName);
     store.setStatus("connecting");
 
     try {
+      if (typeof navigator !== "undefined" && navigator.onLine === false) {
+        throw new LiveHttpError("You appear to be offline.", 0, { code: "offline" });
+      }
       await this.playbackQueue.warmUp();
       await this.connectWithToken(voiceName, store.resumptionHandle);
       await this.startMicCapture();
       if (!this.manuallyStopped) {
+        this.beginWatchdogs();
         useLiveStore.getState().setStatus("listening");
       }
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Unable to start Live voice session.";
+      const classified = classifyLiveOrApiError(err, {
+        statusCode: err instanceof LiveHttpError ? err.statusCode : undefined,
+        code: err instanceof LiveHttpError ? err.code : undefined,
+        retryAfterSeconds: err instanceof LiveHttpError ? err.retryAfterSeconds : undefined,
+      });
       await this.cleanupConnectionOnly();
       await this.stopMicCapture();
-      useLiveStore.getState().setError(msg);
+      this.clearWatchdogs();
+      useLiveStore.getState().setError(classified.message, classified);
       throw err;
     }
   }
@@ -221,10 +350,23 @@ export class LiveSession {
     this.manuallyStopped = false;
     this.subtitleTransliterator.reset();
     store.setError(null);
+    store.setIdleDisconnected(false);
+    store.setSessionElapsedSeconds(0);
     store.setVoiceName(voiceName);
     store.setStatus("connecting");
-    await this.connectWithToken(voiceName, store.resumptionHandle);
-    useLiveStore.getState().setStatus("listening");
+    try {
+      await this.connectWithToken(voiceName, store.resumptionHandle);
+      this.beginWatchdogs();
+      useLiveStore.getState().setStatus("listening");
+    } catch (err) {
+      const classified = classifyLiveOrApiError(err, {
+        statusCode: err instanceof LiveHttpError ? err.statusCode : undefined,
+        code: err instanceof LiveHttpError ? err.code : undefined,
+        retryAfterSeconds: err instanceof LiveHttpError ? err.retryAfterSeconds : undefined,
+      });
+      useLiveStore.getState().setError(classified.message, classified);
+      throw err;
+    }
   }
 
   private async connectWithToken(
@@ -233,9 +375,17 @@ export class LiveSession {
   ): Promise<void> {
     const fetchToken = this.options.fetchToken ?? defaultFetchToken;
     const connectSdk = this.options.connectSdk ?? defaultConnectSdk;
+    const userId = getOrCreateQuotaUserId();
 
-    const minted = await fetchToken({ voiceName, resumptionHandle });
-    useLiveStore.getState().setModel(minted.model);
+    const minted = await fetchToken({ voiceName, resumptionHandle, userId });
+    const store = useLiveStore.getState();
+    store.setModel(minted.model);
+    if (minted.fallbackFromModel) {
+      store.setModelFallbackUsed(minted.model);
+    }
+    if (minted.quota) {
+      store.setQuotaUsage(minted.quota.usedSeconds, minted.quota.limitSeconds);
+    }
 
     const config = buildLiveConnectConfig({
       voiceName: (minted.voiceName || voiceName) as LiveVoiceName,
@@ -246,6 +396,7 @@ export class LiveSession {
 
     const callbacks: LiveCallbacks = {
       onopen: () => {
+        this.markActivity();
         if (!this.manuallyStopped) {
           const current = useLiveStore.getState().status;
           if (current === "connecting") {
@@ -257,11 +408,12 @@ export class LiveSession {
         void this.handleServerMessage(message);
       },
       onerror: (event) => {
-        const reason = event.message || "Gemini Live WebSocket error.";
-        useLiveStore.getState().setError(reason);
+        const classified = classifyLiveOrApiError(new Error(event.message || "WebSocket error"));
+        useLiveStore.getState().setError(classified.message, classified);
       },
       onclose: () => {
         this.session = null;
+        this.clearWatchdogs();
         if (!this.manuallyStopped && !this.reconnecting) {
           useLiveStore.getState().setStatus("idle");
         }
@@ -271,6 +423,7 @@ export class LiveSession {
     this.session = await connectSdk({
       apiKey: minted.token,
       model: minted.model,
+      liveBaseUrl: minted.liveBaseUrl,
       config,
       callbacks,
     });
@@ -279,6 +432,90 @@ export class LiveSession {
       this.contextInjectedForSession = false;
       this.flushPendingSessionContext();
     }
+  }
+
+  public markActivity(atMs = this.now()): void {
+    this.lastActivityMs = atMs;
+  }
+
+  private beginWatchdogs(atMs = this.now()): void {
+    this.clearWatchdogs();
+    this.sessionStartedMs = atMs;
+    this.lastActivityMs = atMs;
+    this.lastReportedQuotaSeconds = 0;
+
+    if (typeof setInterval !== "undefined") {
+      this.watchdogTimer = setInterval(() => {
+        void this.evaluateWatchdog();
+      }, 1000);
+    }
+  }
+
+  private clearWatchdogs(): void {
+    if (this.watchdogTimer) {
+      clearInterval(this.watchdogTimer);
+      this.watchdogTimer = null;
+    }
+  }
+
+  /**
+   * Evaluates session max-duration (20m), idle timeout (90s), and 15s quota heartbeat.
+   * Exposed publicly so unit tests can advance `now()` deterministically.
+   */
+  public async evaluateWatchdog(
+    currentNowMs = this.now(),
+  ): Promise<"ok" | "idle_timeout" | "max_duration"> {
+    if (!this.session || this.manuallyStopped || this.sessionStartedMs === null) {
+      return "ok";
+    }
+
+    const store = useLiveStore.getState();
+    const elapsedSeconds = Math.max(0, Math.floor((currentNowMs - this.sessionStartedMs) / 1000));
+    store.setSessionElapsedSeconds(elapsedSeconds);
+
+    const reportFn = this.options.reportQuotaDelta ?? defaultReportQuotaDelta;
+    if (elapsedSeconds - this.lastReportedQuotaSeconds >= 15) {
+      const delta = elapsedSeconds - this.lastReportedQuotaSeconds;
+      this.lastReportedQuotaSeconds = elapsedSeconds;
+      void reportFn(delta, getOrCreateQuotaUserId());
+    }
+
+    const maxSec = this.options.maxSessionSeconds ?? MAX_LIVE_SESSION_SECONDS;
+    if (elapsedSeconds >= maxSec) {
+      const remainingDelta = Math.max(0, elapsedSeconds - this.lastReportedQuotaSeconds);
+      this.lastReportedQuotaSeconds = elapsedSeconds;
+      if (remainingDelta > 0) {
+        await reportFn(remainingDelta, getOrCreateQuotaUserId());
+      }
+      await this.stop();
+      useLiveStore
+        .getState()
+        .setError(
+          "20-minute live session cap reached to control costs. Continue seamlessly in Text + Board mode.",
+          {
+            code: "session_max_reached",
+            title: "20-minute session limit reached",
+            message:
+              "This session hit the 20-minute cost-guard cap. Continue typing questions in Text + Browser Voice mode.",
+            urduHint: "20 منٹ کا live session مکمل ہو گیا — اب Text + Board mode میں جاری رکھیں۔",
+            suggestTextFallback: true,
+          },
+        );
+      return "max_duration";
+    }
+
+    const idleSecLimit = this.options.idleDisconnectSeconds ?? IDLE_DISCONNECT_SECONDS;
+    const lastActive = this.lastActivityMs ?? this.sessionStartedMs;
+    const idleSeconds = Math.max(0, Math.floor((currentNowMs - lastActive) / 1000));
+    if (idleSeconds >= idleSecLimit) {
+      await this.stop();
+      const s = useLiveStore.getState();
+      s.setIdleDisconnected(true);
+      s.setStatus("idle");
+      return "idle_timeout";
+    }
+
+    return "ok";
   }
 
   private async startMicCapture(): Promise<void> {
@@ -348,7 +585,9 @@ export class LiveSession {
     store.setMicLevel(level);
 
     if (level >= SPEECH_ACTIVITY_THRESHOLD) {
-      this.turnStartTime = this.now();
+      const now = this.now();
+      this.turnStartTime = now;
+      this.markActivity(now);
       this.firstAudioRecordedForTurn = false;
     }
 
@@ -371,7 +610,9 @@ export class LiveSession {
     store.appendUserTranscript(clean, true);
     store.setStatus("thinking");
     this.subtitleTransliterator.reset();
-    this.turnStartTime = this.now();
+    const now = this.now();
+    this.markActivity(now);
+    this.turnStartTime = now;
     this.firstAudioRecordedForTurn = false;
 
     this.session.sendClientContent({
@@ -402,6 +643,8 @@ export class LiveSession {
     if (!content) return;
 
     if (content.interrupted) {
+      const interruptStart = this.now();
+      this.markActivity(interruptStart);
       this.playbackQueue.flush();
       this.boardController.interrupt();
       await this.subtitleTransliterator.flushPending();
@@ -409,6 +652,12 @@ export class LiveSession {
       this.firstAudioRecordedForTurn = false;
       this.turnStartTime = null;
       store.setStatus("listening");
+      const interruptLatency = Math.max(1, Math.round(this.now() - interruptStart));
+      store.setInterruptLatencyMs(interruptLatency);
+      recordTelemetryMetric("interruption_latency", interruptLatency, {
+        sessionId: store.problemSpec?.topic ?? null,
+        userKey: getOrCreateQuotaUserId(),
+      });
       return;
     }
 
@@ -436,10 +685,15 @@ export class LiveSession {
       for (const part of content.modelTurn.parts) {
         const inline = part.inlineData;
         if (inline?.data && inline.mimeType?.startsWith("audio/")) {
+          this.markActivity();
           if (this.turnStartTime !== null && !this.firstAudioRecordedForTurn) {
             const ttfa = Math.max(1, Math.round(this.now() - this.turnStartTime));
             store.setTtfaMs(ttfa);
             this.firstAudioRecordedForTurn = true;
+            recordTelemetryMetric("time_to_first_audio", ttfa, {
+              sessionId: store.problemSpec?.topic ?? null,
+              userKey: getOrCreateQuotaUserId(),
+            });
           }
           const level = this.playbackQueue.enqueueBase64Pcm(inline.data);
           store.setOutputLevel(level);
@@ -604,6 +858,17 @@ export class LiveSession {
 
   public async stop(): Promise<void> {
     this.manuallyStopped = true;
+    this.clearWatchdogs();
+    if (this.sessionStartedMs !== null) {
+      const elapsed = Math.max(0, Math.floor((this.now() - this.sessionStartedMs) / 1000));
+      const remaining = Math.max(0, elapsed - this.lastReportedQuotaSeconds);
+      this.lastReportedQuotaSeconds = elapsed;
+      if (remaining > 0) {
+        const reportFn = this.options.reportQuotaDelta ?? defaultReportQuotaDelta;
+        void reportFn(remaining, getOrCreateQuotaUserId());
+      }
+    }
+    this.sessionStartedMs = null;
     this.turnStartTime = null;
     this.firstAudioRecordedForTurn = false;
     this.playbackQueue.flush();

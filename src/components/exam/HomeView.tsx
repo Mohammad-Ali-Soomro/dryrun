@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import {
   ArrowRight,
   BarChart3,
+  CheckCircle2,
   Clock,
   GraduationCap,
   ImagePlus,
@@ -13,6 +14,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { CourseCard } from "@/components/exam/CourseCard";
+import { DemoVideoSlot } from "@/components/exam/DemoVideoSlot";
 import { TopicCard } from "@/components/exam/TopicCard";
 import { AuthStatusPill } from "@/components/session/AuthStatusPill";
 import { DryRunLogo } from "@/components/ui/DryRunLogo";
@@ -24,6 +26,7 @@ import {
   searchCurriculum,
 } from "@/lib/curriculum";
 import { RECENT_SESSIONS } from "@/lib/curriculum/mock-data";
+import { usePersistenceStore } from "@/store/persistence-store";
 
 const FEATURED_HIGH_YIELD_IDS = [
   "dijkstra-shortest-path",
@@ -36,6 +39,7 @@ const FEATURED_HIGH_YIELD_IDS = [
 
 export function HomeView() {
   const router = useRouter();
+  const user = usePersistenceStore((s) => s.user);
   const [searchQuery, setSearchQuery] = useState("");
   const [problemPrompt, setProblemPrompt] = useState("");
 
@@ -75,12 +79,18 @@ export function HomeView() {
 
   return (
     <div className="min-h-screen overflow-x-hidden bg-[var(--chrome)] text-[var(--text)]">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-full focus:bg-[var(--accent-lime)] focus:px-4 focus:py-2 focus:text-xs focus:font-semibold focus:text-[var(--chrome)]"
+      >
+        Skip to main content
+      </a>
       {/* Top Bar */}
       <header className="sticky top-0 z-30 border-b border-[var(--chrome-border)] bg-[var(--chrome)]/95 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2.5 px-4 sm:gap-3 sm:px-6">
           <DryRunLogo />
 
-          <div className="flex flex-1 items-center justify-end gap-2.5 sm:max-w-md">
+          <div className="flex flex-1 items-center justify-end gap-2 sm:max-w-lg sm:gap-2.5">
             <label htmlFor="home-search" className="sr-only">
               Search topics and courses
             </label>
@@ -94,21 +104,23 @@ export function HomeView() {
                 type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder={`Search ${CURRICULUM_TOPICS.length} topics, Dijkstra, K-Map, B+ tree...`}
+                placeholder={`Search ${CURRICULUM_TOPICS.length} topics, Dijkstra, K-Map...`}
                 className="h-10 w-full rounded-full border border-[var(--chrome-border)] bg-[var(--chrome-2)] pr-4 pl-10 text-sm text-[var(--text)] placeholder:text-[var(--muted-ink)] focus-visible:border-[var(--accent-lime)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-lime)]"
               />
             </div>
 
             <Link
               href="/progress"
-              className="hidden h-10 shrink-0 items-center gap-1.5 rounded-full border border-[var(--chrome-border)] bg-[var(--chrome-2)] px-3.5 text-xs font-semibold text-[var(--text)] transition-colors hover:border-[var(--accent-lime)]/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-lime)] sm:inline-flex"
+              aria-label="Progress dashboard"
+              className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full border border-[var(--chrome-border)] bg-[var(--chrome-2)] px-3 text-xs font-semibold text-[var(--text)] transition-colors hover:border-[var(--accent-lime)]/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-lime)] sm:px-3.5"
             >
               <BarChart3 className="size-4 text-[var(--accent-lime)]" aria-hidden="true" />
-              Progress
+              <span className="hidden sm:inline">Progress</span>
             </Link>
 
             <Link
               href="/exam"
+              aria-label="Exam mode"
               className="hidden h-10 shrink-0 items-center gap-1.5 rounded-full border border-[var(--chrome-border)] bg-[var(--chrome-2)] px-4 text-xs font-semibold text-[var(--text)] transition-colors hover:border-[var(--accent-lime)]/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-lime)] sm:inline-flex"
             >
               <GraduationCap className="size-4 text-[var(--accent-lime)]" aria-hidden="true" />
@@ -122,24 +134,109 @@ export function HomeView() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl space-y-10 px-4 py-8 sm:px-6 sm:py-10">
-        {/* Hero Input (hidden/compact only when actively searching? keep visible for immediate access) */}
-        {!isSearching && (
-          <section aria-labelledby="hero-heading" className="mx-auto max-w-3xl text-center">
-            <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-[var(--chrome-border)] bg-[var(--chrome-2)] px-3 py-1 text-xs font-medium text-[var(--muted-ink)]">
-              <Sparkles className="size-3.5 text-[var(--accent-lime)]" aria-hidden="true" />
-              Urdu + English CS &amp; AI Exam Whiteboard · {CURRICULUM_TOPICS.length} Topics
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="mx-auto max-w-6xl space-y-10 px-4 py-8 focus:outline-none sm:px-6 sm:py-10"
+      >
+        {/* Dedicated Landing + 20s Demo Slot for logged-out visitors */}
+        {!user && !isSearching && (
+          <section
+            aria-labelledby="landing-heading"
+            data-testid="logged-out-landing"
+            className="grid gap-6 lg:grid-cols-12 lg:items-center"
+          >
+            <div className="space-y-4 text-left lg:col-span-5">
+              <div className="inline-flex items-center gap-2 rounded-full border border-[var(--chrome-border)] bg-[var(--chrome-2)] px-3 py-1 text-xs font-medium text-[var(--muted-ink)]">
+                <Sparkles className="size-3.5 text-[var(--accent-lime)]" aria-hidden="true" />
+                Pakistani Urdu AI Tutor · {CURRICULUM_TOPICS.length} CS &amp; AI Topics
+              </div>
+              <h1
+                id="landing-heading"
+                className="text-3xl font-semibold tracking-tight text-[var(--text)] sm:text-4xl"
+              >
+                Dry run every exam step on paper before test day.
+              </h1>
+              <p className="text-sm leading-relaxed text-[var(--muted-ink)] sm:text-base">
+                Ustad explains algorithms in natural Pakistani Urdu while tracing on a shared paper
+                whiteboard, then checks your handwritten or typed step.
+              </p>
+
+              <ul className="space-y-1.5 text-xs text-[#CBD5E1]">
+                <li className="flex items-center gap-2">
+                  <CheckCircle2
+                    className="size-3.5 shrink-0 text-[var(--accent-lime)]"
+                    aria-hidden="true"
+                  />
+                  56 deterministic trace engines — numbers come from code, not guesses
+                </li>
+                <li className="flex items-center gap-2">
+                  <CheckCircle2
+                    className="size-3.5 shrink-0 text-[var(--accent-lime)]"
+                    aria-hidden="true"
+                  />
+                  Phone, Apple Pencil tablet &amp; offline-ready Text + Board fallback
+                </li>
+                <li className="flex items-center gap-2">
+                  <CheckCircle2
+                    className="size-3.5 shrink-0 text-[var(--accent-lime)]"
+                    aria-hidden="true"
+                  />
+                  Timed mock exams, oral Viva drills, and past-paper rubric grading
+                </li>
+              </ul>
+
+              <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                <Link
+                  href="/session/dijkstra-shortest-path?problem=0"
+                  className="inline-flex h-11 items-center gap-2 rounded-full bg-[var(--accent-lime)] px-5 text-xs font-semibold text-[var(--chrome)] transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-lime)]"
+                >
+                  Start solving now
+                  <ArrowRight className="size-4" aria-hidden="true" />
+                </Link>
+                <a
+                  href="#problem-studio"
+                  className="inline-flex h-11 items-center gap-2 rounded-full border border-[var(--chrome-border)] bg-[var(--chrome-2)] px-4 text-xs font-semibold text-[var(--text)] hover:border-[var(--accent-lime)]/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-lime)]"
+                >
+                  Paste exam question
+                </a>
+                <div className="md:hidden">
+                  <AuthStatusPill redirectPath="/progress" />
+                </div>
+              </div>
             </div>
-            <h1
-              id="hero-heading"
-              className="text-2xl font-semibold tracking-tight text-[var(--text)] sm:text-4xl"
-            >
-              Dry run every step on paper before the exam.
-            </h1>
-            <p className="mx-auto mt-2.5 max-w-xl text-sm leading-relaxed text-[var(--muted-ink)] sm:text-base">
-              Ustad explains in natural Pakistani Urdu while tracing on a shared whiteboard, then
-              watches you solve the next step.
-            </p>
+
+            <div className="lg:col-span-7">
+              <DemoVideoSlot />
+            </div>
+          </section>
+        )}
+
+        {/* Problem Studio (always reachable at top when signed in, or right below hero when logged out) */}
+        {!isSearching && (
+          <section
+            id="problem-studio"
+            aria-labelledby="hero-heading"
+            className="mx-auto max-w-3xl text-center"
+          >
+            {user ? (
+              <>
+                <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-[var(--chrome-border)] bg-[var(--chrome-2)] px-3 py-1 text-xs font-medium text-[var(--muted-ink)]">
+                  <Sparkles className="size-3.5 text-[var(--accent-lime)]" aria-hidden="true" />
+                  Urdu + English CS &amp; AI Exam Whiteboard · {CURRICULUM_TOPICS.length} Topics
+                </div>
+                <h1
+                  id="hero-heading"
+                  className="text-2xl font-semibold tracking-tight text-[var(--text)] sm:text-4xl"
+                >
+                  Dry run every step on paper before the exam.
+                </h1>
+              </>
+            ) : (
+              <h2 id="hero-heading" className="text-lg font-semibold text-[var(--text)] sm:text-xl">
+                Jump straight in with your own question
+              </h2>
+            )}
 
             <form
               onSubmit={handleStartPrompt}

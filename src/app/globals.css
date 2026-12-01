@@ -10,7 +10,7 @@
   --chrome-2: #171a21;
   --chrome-border: #262b35;
   --text: #e8eaf0;
-  --muted-ink: #8a92a3;
+  --muted-ink: #949cad;
   --accent-lime: #c6f432;
   --paper: #fbfaf6;
   --paper-dot: #e6e2d6;
@@ -136,10 +136,18 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto !important;
+  }
   .animate-board-math-wipe,
   .animate-board-stroke-draw {
     animation: none !important;
     clip-path: none !important;
     stroke-dashoffset: 0 !important;
+  }
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
   }
 }
