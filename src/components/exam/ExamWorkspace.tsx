@@ -30,8 +30,13 @@ import { SubtitleBar } from "@/components/session/SubtitleBar";
 import { VoiceDock } from "@/components/session/VoiceDock";
 import { DryRunLogo } from "@/components/ui/DryRunLogo";
 import { captureStudentWork } from "@/lib/board/capture";
-import { COURSES, type ExamModeType } from "@/lib/curriculum/mock-data";
-import { buildModelAnswerBoardOps, problemSpecToExamQuestion } from "@/lib/exam/rubric";
+import { CURRICULUM_COURSES } from "@/lib/curriculum";
+import type { ExamModeType } from "@/lib/curriculum/mock-data";
+import {
+  buildModelAnswerBoardOps,
+  coerceExamMarkChoice,
+  problemSpecToExamQuestion,
+} from "@/lib/exam/rubric";
 import {
   EXAM_MARK_CHOICES,
   type ExamGenerateResponse,
@@ -193,15 +198,26 @@ function runSafeTrace(question: ExamQuestion): Trace | null {
   }
 }
 
-export function ExamWorkspace() {
+interface ExamWorkspaceProps {
+  initialQuestion?: ExamQuestion;
+  initialTab?: "generate" | "intake";
+}
+
+export function ExamWorkspace({
+  initialQuestion,
+  initialTab = "generate",
+}: ExamWorkspaceProps = {}) {
+  const starterQuestion = initialQuestion ?? DEFAULT_DIJKSTRA_EXAM_QUESTION;
   const [stage, setStage] = useState<ExamViewStage>("setup");
-  const [inputTab, setInputTab] = useState<"generate" | "intake">("generate");
+  const [inputTab, setInputTab] = useState<"generate" | "intake">(initialTab);
 
   // Generator controls
-  const [selectedCourse, setSelectedCourse] = useState<string>("Algorithms");
-  const [topicInput, setTopicInput] = useState<string>("Dijkstra Shortest Path");
-  const [selectedMarks, setSelectedMarks] = useState<ExamMarkChoice>(10);
-  const [selectedMinutes, setSelectedMinutes] = useState<number>(15);
+  const [selectedCourse, setSelectedCourse] = useState<string>(starterQuestion.course);
+  const [topicInput, setTopicInput] = useState<string>(starterQuestion.topic);
+  const [selectedMarks, setSelectedMarks] = useState<ExamMarkChoice>(
+    coerceExamMarkChoice(starterQuestion.marks),
+  );
+  const [selectedMinutes, setSelectedMinutes] = useState<number>(starterQuestion.timeLimitMinutes);
   const [selectedMode, setSelectedMode] = useState<ExamModeType>("mock");
 
   // Past paper intake controls
@@ -212,12 +228,12 @@ export function ExamWorkspace() {
   );
 
   // Question bank & selection
-  const [questionBank, setQuestionBank] = useState<ExamQuestion[]>([
-    DEFAULT_DIJKSTRA_EXAM_QUESTION,
-  ]);
-  const [selectedQuestionId, setSelectedQuestionId] = useState<string>(
-    DEFAULT_DIJKSTRA_EXAM_QUESTION.id,
+  const [questionBank, setQuestionBank] = useState<ExamQuestion[]>(
+    initialQuestion
+      ? [initialQuestion, DEFAULT_DIJKSTRA_EXAM_QUESTION]
+      : [DEFAULT_DIJKSTRA_EXAM_QUESTION],
   );
+  const [selectedQuestionId, setSelectedQuestionId] = useState<string>(starterQuestion.id);
   const [busyMessage, setBusyMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -897,8 +913,8 @@ export function ExamWorkspace() {
                     onChange={(e) => setSelectedCourse(e.target.value)}
                     className="mt-1.5 h-10 w-full rounded-[10px] border border-[var(--chrome-border)] bg-[var(--chrome)] px-3 text-sm text-[var(--text)]"
                   >
-                    {COURSES.map((c) => (
-                      <option key={c.id} value={c.name}>
+                    {CURRICULUM_COURSES.map((c) => (
+                      <option key={c.id} value={c.code}>
                         {c.code} — {c.name}
                       </option>
                     ))}

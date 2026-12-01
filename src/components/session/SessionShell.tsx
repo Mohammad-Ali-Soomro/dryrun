@@ -1,18 +1,22 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Clock, ListChecks, Settings } from "lucide-react";
 import { Board } from "@/components/board/Board";
 import { PenToolbar } from "@/components/board/PenToolbar";
 import { TypedAnswerBox } from "@/components/board/TypedAnswerBox";
+import type { BoardOp } from "@/lib/board/ops";
 import type { PracticeTryFrequency } from "@/lib/exam/practice-machine";
+import { getSharedLiveSession } from "@/lib/live/LiveSession";
 import {
   continuePracticeLoop,
   openPracticeTryStep,
   requestPracticeHint,
   revealPracticeStep,
 } from "@/lib/live/practice-actions";
+import type { SessionContextPayload } from "@/lib/live/prompt";
+import { useBoardStore } from "@/store/board-store";
 import { useSessionStore } from "@/store/session-store";
 import { useStrokeStore } from "@/store/stroke-store";
 import { VoiceDock } from "@/components/session/VoiceDock";
@@ -23,11 +27,17 @@ import type { SessionMockData, SubtitleLanguage, VoiceStatus } from "@/lib/curri
 
 interface SessionShellProps {
   session: SessionMockData;
+  initialBoardOps?: BoardOp[];
+  initialSessionContext?: SessionContextPayload;
 }
 
 const VOICE_STATUS_ORDER: VoiceStatus[] = ["Listening", "Ustad is speaking", "Your turn"];
 
-export function SessionShell({ session }: SessionShellProps) {
+export function SessionShell({
+  session,
+  initialBoardOps,
+  initialSessionContext,
+}: SessionShellProps) {
   const [voiceStatus, setVoiceStatus] = useState<VoiceStatus>("Listening");
   const [subtitleLang, setSubtitleLang] = useState<SubtitleLanguage>("urdu");
   const [desktopDrawerOpen, setDesktopDrawerOpen] = useState(true);
@@ -47,6 +57,15 @@ export function SessionShell({ session }: SessionShellProps) {
   const totalHints = useSessionStore((s) => s.totalHints);
   const setTryFrequency = useSessionStore((s) => s.setTryFrequency);
   const setWatchOnly = useSessionStore((s) => s.setWatchOnly);
+
+  useEffect(() => {
+    if (initialBoardOps && initialBoardOps.length > 0) {
+      useBoardStore.getState().applyInstant(initialBoardOps);
+    }
+    if (initialSessionContext) {
+      getSharedLiveSession().injectSessionContext(initialSessionContext);
+    }
+  }, [session.id, initialBoardOps, initialSessionContext]);
 
   const activeFeedbackVariant: "correct" | "wrong" | null =
     feedbackVariant ??

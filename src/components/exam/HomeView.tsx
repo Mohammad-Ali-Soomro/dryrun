@@ -4,25 +4,68 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Clock, GraduationCap, ImagePlus, Search, Sparkles } from "lucide-react";
-import { DryRunLogo } from "@/components/ui/DryRunLogo";
-import { TopicCard } from "@/components/exam/TopicCard";
 import { CourseCard } from "@/components/exam/CourseCard";
-import { RECENT_SESSIONS, filterTopicsAndCourses } from "@/lib/curriculum/mock-data";
+import { TopicCard } from "@/components/exam/TopicCard";
+import { DryRunLogo } from "@/components/ui/DryRunLogo";
+import {
+  CURRICULUM_COURSES,
+  CURRICULUM_TOPICS,
+  getCourseById,
+  getTopicsByCourse,
+  searchCurriculum,
+} from "@/lib/curriculum";
+import { RECENT_SESSIONS } from "@/lib/curriculum/mock-data";
+
+const FEATURED_HIGH_YIELD_IDS = [
+  "dijkstra-shortest-path",
+  "quicksort-lomuto-hoare",
+  "page-replacement-algorithms",
+  "bplus-tree-indexing",
+  "nfa-to-dfa-subset",
+  "astar-admissible-consistent",
+];
 
 export function HomeView() {
   const router = useRouter();
   const [searchQuery, setSearchQuery] = useState("");
   const [problemPrompt, setProblemPrompt] = useState("");
 
-  const { topics, courses } = useMemo(() => filterTopicsAndCourses(searchQuery), [searchQuery]);
+  const { topics: searchedTopics, courses } = useMemo(
+    () => searchCurriculum(searchQuery),
+    [searchQuery],
+  );
+
+  const isSearching = searchQuery.trim().length > 0;
+
+  const displayedTopics = useMemo(() => {
+    if (isSearching) {
+      return searchedTopics.slice(0, 12);
+    }
+    const featured = FEATURED_HIGH_YIELD_IDS.map((id) =>
+      searchedTopics.find((t) => t.id === id),
+    ).filter((t): t is NonNullable<typeof t> => Boolean(t));
+    if (featured.length >= 6) return featured;
+    return searchedTopics.slice(0, 6);
+  }, [isSearching, searchedTopics]);
 
   function handleStartPrompt(e: React.FormEvent) {
     e.preventDefault();
-    router.push("/session/dijkstra-dry-run");
+    const clean = problemPrompt.trim();
+    if (!clean) {
+      router.push("/session/dijkstra-shortest-path?problem=0");
+      return;
+    }
+    // Check fuzzy match to open directly if user typed a topic name
+    const hit = searchCurriculum(clean).topics[0];
+    if (hit) {
+      router.push(`/topic/${hit.id}`);
+      return;
+    }
+    router.push(`/session/custom?q=${encodeURIComponent(clean)}`);
   }
 
   return (
-    <div className="min-h-screen bg-[var(--chrome)] text-[var(--text)]">
+    <div className="min-h-screen overflow-x-hidden bg-[var(--chrome)] text-[var(--text)]">
       {/* Top Bar */}
       <header className="sticky top-0 z-30 border-b border-[var(--chrome-border)] bg-[var(--chrome)]/95 backdrop-blur">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
@@ -42,7 +85,7 @@ export function HomeView() {
                 type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search algorithms, OS, TOC..."
+                placeholder={`Search ${CURRICULUM_TOPICS.length} topics, Dijkstra, K-Map, B+ tree...`}
                 className="h-10 w-full rounded-full border border-[var(--chrome-border)] bg-[var(--chrome-2)] pr-4 pl-10 text-sm text-[var(--text)] placeholder:text-[var(--muted-ink)] focus-visible:border-[var(--accent-lime)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-lime)]"
               />
             </div>
@@ -59,102 +102,123 @@ export function HomeView() {
       </header>
 
       <main className="mx-auto max-w-6xl space-y-10 px-4 py-8 sm:px-6 sm:py-10">
-        {/* Hero Input */}
-        <section aria-labelledby="hero-heading" className="mx-auto max-w-3xl text-center">
-          <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-[var(--chrome-border)] bg-[var(--chrome-2)] px-3 py-1 text-xs font-medium text-[var(--muted-ink)]">
-            <Sparkles className="size-3.5 text-[var(--accent-lime)]" aria-hidden="true" />
-            Urdu + English CS &amp; AI Exam Whiteboard
-          </div>
-          <h1
-            id="hero-heading"
-            className="text-2xl font-semibold tracking-tight text-[var(--text)] sm:text-4xl"
-          >
-            Dry run every step on paper before the exam.
-          </h1>
-          <p className="mx-auto mt-2.5 max-w-xl text-sm leading-relaxed text-[var(--muted-ink)] sm:text-base">
-            Ustad explains in natural Pakistani Urdu while tracing on a shared whiteboard, then
-            watches you solve the next step.
-          </p>
-
-          <form
-            onSubmit={handleStartPrompt}
-            className="mt-6 rounded-[14px] border border-[var(--chrome-border)] bg-[var(--chrome-2)] p-3 text-left sm:p-4"
-          >
-            <label htmlFor="hero-problem-input" className="sr-only">
-              Paste a problem or ask anything
-            </label>
-            <textarea
-              id="hero-problem-input"
-              rows={3}
-              value={problemPrompt}
-              onChange={(e) => setProblemPrompt(e.target.value)}
-              placeholder="Paste a problem or ask anything"
-              className="w-full resize-none bg-transparent text-sm text-[var(--text)] placeholder:text-[var(--muted-ink)] focus:outline-none sm:text-base"
-            />
-
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--chrome-border)] pt-3">
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => router.push("/session/dijkstra-dry-run")}
-                  className="inline-flex h-10 items-center gap-2 rounded-full border border-[var(--chrome-border)] bg-[var(--chrome)] px-4 text-xs font-semibold text-[var(--text)] transition-colors hover:border-[var(--accent-lime)]/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-lime)]"
-                >
-                  <ImagePlus className="size-4 text-[var(--accent-lime)]" aria-hidden="true" />
-                  Upload photo
-                </button>
-
-                <Link
-                  href="/exam"
-                  className="inline-flex h-10 items-center gap-2 rounded-full border border-[var(--chrome-border)] bg-[var(--chrome)] px-4 text-xs font-semibold text-[var(--text)] transition-colors hover:border-[var(--accent-lime)]/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-lime)]"
-                >
-                  <GraduationCap className="size-4 text-[var(--accent-lime)]" aria-hidden="true" />
-                  Exam mode
-                </Link>
-              </div>
-
-              <button
-                type="submit"
-                className="inline-flex h-10 items-center gap-2 rounded-full bg-[var(--accent-lime)] px-5 text-xs font-semibold text-[var(--chrome)] transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-lime)]"
-              >
-                Start dry run
-                <ArrowRight className="size-4" aria-hidden="true" />
-              </button>
+        {/* Hero Input (hidden/compact only when actively searching? keep visible for immediate access) */}
+        {!isSearching && (
+          <section aria-labelledby="hero-heading" className="mx-auto max-w-3xl text-center">
+            <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-[var(--chrome-border)] bg-[var(--chrome-2)] px-3 py-1 text-xs font-medium text-[var(--muted-ink)]">
+              <Sparkles className="size-3.5 text-[var(--accent-lime)]" aria-hidden="true" />
+              Urdu + English CS &amp; AI Exam Whiteboard · {CURRICULUM_TOPICS.length} Topics
             </div>
-          </form>
-        </section>
+            <h1
+              id="hero-heading"
+              className="text-2xl font-semibold tracking-tight text-[var(--text)] sm:text-4xl"
+            >
+              Dry run every step on paper before the exam.
+            </h1>
+            <p className="mx-auto mt-2.5 max-w-xl text-sm leading-relaxed text-[var(--muted-ink)] sm:text-base">
+              Ustad explains in natural Pakistani Urdu while tracing on a shared whiteboard, then
+              watches you solve the next step.
+            </p>
 
-        {/* High-yield for exams */}
+            <form
+              onSubmit={handleStartPrompt}
+              className="mt-6 rounded-[14px] border border-[var(--chrome-border)] bg-[var(--chrome-2)] p-3 text-left sm:p-4"
+            >
+              <label htmlFor="hero-problem-input" className="sr-only">
+                Paste a problem or ask anything
+              </label>
+              <textarea
+                id="hero-problem-input"
+                rows={3}
+                value={problemPrompt}
+                onChange={(e) => setProblemPrompt(e.target.value)}
+                placeholder="Paste a problem or ask anything (e.g. Run Dijkstra from A, LL(1) table, Bayes theorem...)"
+                className="w-full resize-none bg-transparent text-sm text-[var(--text)] placeholder:text-[var(--muted-ink)] focus:outline-none sm:text-base"
+              />
+
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--chrome-border)] pt-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Link
+                    href="/exam?tab=intake"
+                    className="inline-flex h-10 items-center gap-2 rounded-full border border-[var(--chrome-border)] bg-[var(--chrome)] px-4 text-xs font-semibold text-[var(--text)] transition-colors hover:border-[var(--accent-lime)]/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-lime)]"
+                  >
+                    <ImagePlus className="size-4 text-[var(--accent-lime)]" aria-hidden="true" />
+                    Upload photo
+                  </Link>
+
+                  <Link
+                    href="/exam"
+                    className="inline-flex h-10 items-center gap-2 rounded-full border border-[var(--chrome-border)] bg-[var(--chrome)] px-4 text-xs font-semibold text-[var(--text)] transition-colors hover:border-[var(--accent-lime)]/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-lime)]"
+                  >
+                    <GraduationCap
+                      className="size-4 text-[var(--accent-lime)]"
+                      aria-hidden="true"
+                    />
+                    Exam mode
+                  </Link>
+                </div>
+
+                <button
+                  type="submit"
+                  className="inline-flex h-10 items-center gap-2 rounded-full bg-[var(--accent-lime)] px-5 text-xs font-semibold text-[var(--chrome)] transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-lime)]"
+                >
+                  Start dry run
+                  <ArrowRight className="size-4" aria-hidden="true" />
+                </button>
+              </div>
+            </form>
+          </section>
+        )}
+
+        {/* High-yield for exams OR Search results */}
         <section aria-labelledby="high-yield-heading">
           <div className="mb-4 flex items-center justify-between gap-2">
             <h2 id="high-yield-heading" className="text-lg font-semibold text-[var(--text)]">
-              High-yield for exams
+              {isSearching ? `Search results for "${searchQuery}"` : "High-yield for exams"}
             </h2>
             <span className="font-mono text-xs text-[var(--muted-ink)]">
-              {topics.length} topics
+              {isSearching
+                ? `${searchedTopics.length} matching topics`
+                : `${displayedTopics.length} featured (${searchedTopics.length} high-yield)`}
             </span>
           </div>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {topics.map((topic) => (
-              <TopicCard key={topic.id} topic={topic} />
-            ))}
-          </div>
+          {displayedTopics.length === 0 ? (
+            <p className="rounded-[14px] border border-dashed border-[var(--chrome-border)] bg-[var(--chrome-2)] p-6 text-center text-sm text-[var(--muted-ink)]">
+              No matching syllabus topics found. Try keywords like &ldquo;dijkstra&rdquo;,
+              &ldquo;avl&rdquo;, &ldquo;k-map&rdquo;, or &ldquo;backprop&rdquo;.
+            </p>
+          ) : (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {displayedTopics.map((topic) => (
+                <TopicCard
+                  key={topic.id}
+                  topic={topic}
+                  courseLabel={getCourseById(topic.courseId)?.code ?? topic.courseId}
+                />
+              ))}
+            </div>
+          )}
         </section>
 
-        {/* Courses Grid */}
+        {/* Courses Grid (16 Courses -> 1 tap to /course/[id] -> 2nd tap to any topic) */}
         <section aria-labelledby="courses-heading">
           <div className="mb-4 flex items-center justify-between gap-2">
             <h2 id="courses-heading" className="text-lg font-semibold text-[var(--text)]">
               Courses
             </h2>
             <span className="font-mono text-xs text-[var(--muted-ink)]">
-              {courses.length} subjects
+              {courses.length} of {CURRICULUM_COURSES.length} subjects
             </span>
           </div>
 
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-4">
             {courses.map((course) => (
-              <CourseCard key={course.id} course={course} />
+              <CourseCard
+                key={course.id}
+                course={course}
+                topicCount={getTopicsByCourse(course.id).length}
+              />
             ))}
           </div>
         </section>

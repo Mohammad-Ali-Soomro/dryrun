@@ -1,0 +1,114 @@
+[
+  {
+    "id": "dsa",
+    "code": "DSA",
+    "name": "Data Structures",
+    "highYieldTag": "Trees, Stacks & Hashing",
+    "description": "Linear structures, trees, heaps, balanced BSTs, and collision-resolved hash tables."
+  },
+  {
+    "id": "algorithms",
+    "code": "Algorithms",
+    "name": "Design & Analysis",
+    "highYieldTag": "Graphs, Greedy & DP",
+    "description": "Asymptotics, sorting partitions, graph shortest paths, MSTs, and dynamic programming."
+  },
+  {
+    "id": "os",
+    "code": "OS",
+    "name": "Operating Systems",
+    "highYieldTag": "CPU, Deadlocks & Paging",
+    "description": "Process scheduling, Banker's deadlock avoidance, virtual memory paging, and disk scheduling."
+  },
+  {
+    "id": "dbms",
+    "code": "DBMS",
+    "name": "Database Systems",
+    "highYieldTag": "B+ Trees, Relational & 3NF",
+    "description": "Relational algebra, B+ tree indexing, functional dependencies, normalization, and transactions."
+  },
+  {
+    "id": "networks",
+    "code": "Networks",
+    "name": "Computer Networks",
+    "highYieldTag": "CIDR Subnetting & TCP",
+    "description": "OSI/TCP layers, IPv4 CIDR subnetting, routing protocols, congestion control, and DNS/HTTP."
+  },
+  {
+    "id": "toc",
+    "code": "TOC",
+    "name": "Theory of Computation",
+    "highYieldTag": "DFA, NFA & Turing",
+    "description": "Finite automata, subset construction, regular expressions, CFGs, PDAs, and decidability."
+  },
+  {
+    "id": "compiler",
+    "code": "Compiler",
+    "name": "Compiler Construction",
+    "highYieldTag": "FIRST/FOLLOW & LL(1)",
+    "description": "Lexical analysis, Thompson NFA, LL(1) predictive parsing tables, LR items, and TAC codegen."
+  },
+  {
+    "id": "coa",
+    "code": "COA",
+    "name": "Computer Organization & Architecture",
+    "highYieldTag": "Datapath, Cache & Pipelines",
+    "description": "Two's complement, IEEE-754 floats, pipelining hazards, cache mapping, and ISA addressing."
+  },
+  {
+    "id": "digital-logic",
+    "code": "Digital Logic",
+    "name": "Digital Logic Design",
+    "highYieldTag": "K-Maps & Sequential FSMs",
+    "description": "Number systems, Boolean algebra, Karnaugh maps, combinational muxes, and flip-flop counters."
+  },
+  {
+    "id": "discrete-math",
+    "code": "Discrete Math",
+    "name": "Discrete Mathematics",
+    "highYieldTag": "Proofs, Recurrences & Graphs",
+    "description": "Propositional logic, induction, modular arithmetic, combinatorics, and graph invariants."
+  },
+  {
+    "id": "probability",
+    "code": "Probability & Stats",
+    "name": "Probability and Statistics",
+    "highYieldTag": "Bayes, Distributions & Expectation",
+    "description": "Conditional probability, Bayes' theorem, random variables, variance, CLT, and hypothesis tests."
+  },
+  {
+    "id": "linear-algebra",
+    "code": "Linear Algebra",
+    "name": "Linear Algebra",
+    "highYieldTag": "Eigenvalues, Rank & SVD",
+    "description": "Gaussian elimination, vector spaces, eigenvalues/eigenvectors, orthogonality, and SVD."
+  },
+  {
+    "id": "calculus",
+    "code": "Calculus",
+    "name": "Calculus & Multivariable",
+    "highYieldTag": "Gradients, Chain Rule & Integrals",
+    "description": "Limits, partial derivatives, multivariable chain rule, Jacobians, and Taylor expansions."
+  },
+  {
+    "id": "ai",
+    "code": "AI",
+    "name": "Artificial Intelligence",
+    "highYieldTag": "A* Search & Alpha-Beta",
+    "description": "Uninformed/informed search, heuristics, adversarial game trees, CSPs, and Bayesian networks."
+  },
+  {
+    "id": "ml",
+    "code": "ML",
+    "name": "Machine Learning",
+    "highYieldTag": "Gradient Descent, Trees & NB",
+    "description": "Linear/logistic regression, optimization, information gain decision trees, Naive Bayes, and k-Means."
+  },
+  {
+    "id": "deep-learning",
+    "code": "Deep Learning",
+    "name": "Deep Learning Basics",
+    "highYieldTag": "Perceptron, Backprop & CNNs",
+    "description": "Perceptron learning rule, multilayer backprop, activations, regularization, and attention basics."
+  }
+]

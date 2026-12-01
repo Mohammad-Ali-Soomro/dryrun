@@ -1,12 +1,24 @@
 import { SessionShell } from "@/components/session/SessionShell";
-import { getMockSession } from "@/lib/curriculum/mock-data";
+import { resolveSessionBundleFromParams } from "@/lib/curriculum/session-adapter";
 
 interface SessionPageProps {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ problem?: string; q?: string }>;
 }
 
-export default async function SessionPage({ params }: SessionPageProps) {
-  const { id } = await params;
-  const session = getMockSession(id);
-  return <SessionShell session={session} />;
+export default async function SessionPage({ params, searchParams }: SessionPageProps) {
+  const [{ id }, query] = await Promise.all([params, searchParams]);
+  const bundle = resolveSessionBundleFromParams({
+    id,
+    problemParam: query.problem,
+    queryText: query.q,
+  });
+
+  return (
+    <SessionShell
+      session={bundle.session}
+      initialBoardOps={bundle.initialBoardOps}
+      initialSessionContext={bundle.sessionContext}
+    />
+  );
 }

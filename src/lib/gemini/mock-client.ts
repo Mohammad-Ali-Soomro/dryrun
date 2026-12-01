@@ -354,6 +354,32 @@ export class MockGeminiClient implements GeminiClient {
       });
     }
 
+    if (label === "primer") {
+      const text =
+        typeof params.contents === "string" ? params.contents : JSON.stringify(params.contents);
+      let topicId = "topic-1";
+      let title = "Topic Primer";
+      try {
+        const parsed = JSON.parse(text) as { topicId?: string; title?: string };
+        if (parsed.topicId) topicId = parsed.topicId;
+        if (parsed.title) title = parsed.title;
+      } catch {
+        // default
+      }
+      return params.schema.parse({
+        topicId,
+        overviewUrdu: `${title} exam mein har step table ya pointer ke sath dikhana zaroori hai.`,
+        overviewEnglish: `Master ${title} by tracking state invariants and verifying final bounds.`,
+        keyFormulaOrRule: "Track intermediate states cleanly before boxing the final output.",
+        examChecklist: [
+          "Show initial configuration explicitly",
+          "Record each state transition step",
+          "Box the final answer and Big-O complexity",
+        ],
+        quickExample: `Apply ${title} on a small 4-element or 4-node test instance first.`,
+      });
+    }
+
     throw new Error(`MockGeminiClient: unknown taskLabel "${label}"`);
   }
 }

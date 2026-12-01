@@ -1,0 +1,1648 @@
+[
+  {
+    "id": "arrays-pointers",
+    "title": "Arrays, Memory & Two-Pointer Scans",
+    "courseId": "dsa",
+    "prerequisites": [],
+    "examFrequency": "medium",
+    "summary": "Contiguous memory indexing, in-place swaps, and two-pointer traversal patterns.",
+    "sampleProblems": [
+      {
+        "text": "Compute row-major address of A[4][3] in a 6x5 int32 array starting at base 1000.",
+        "marks": 5
+      },
+      {
+        "text": "Dry-run two-pointer partitioning to move all zeros to the end of [0, 3, 0, 5, 2].",
+        "marks": 5
+      }
+    ]
+  },
+  {
+    "id": "binary-search",
+    "title": "Binary Search & Boundary Variants",
+    "courseId": "dsa",
+    "prerequisites": ["arrays-pointers"],
+    "examFrequency": "high",
+    "traceEngine": "binarySearch",
+    "summary": "Midpoint halving on sorted arrays with lower-bound and upper-bound pointer invariants.",
+    "sampleProblems": [
+      {
+        "text": "Trace binary search for target 23 in [4, 9, 14, 19, 23, 31, 42] showing low, mid, high at each step.",
+        "marks": 5
+      },
+      {
+        "text": "Explain why mid = low + Math.floor((high - low) / 2) avoids overflow and prove O(log n).",
+        "marks": 5
+      }
+    ]
+  },
+  {
+    "id": "singly-doubly-linked-list",
+    "title": "Linked Lists & Pointer Reversal",
+    "courseId": "dsa",
+    "prerequisites": ["arrays-pointers"],
+    "examFrequency": "high",
+    "summary": "Insertion, deletion, fast-slow cycle detection, and iterative prev/curr/next reversal.",
+    "sampleProblems": [
+      {
+        "text": "Trace iterative pointer reversal on 10 -> 20 -> 30 -> 40 showing prev, curr, next after every iteration.",
+        "marks": 10
+      },
+      {
+        "text": "Insert node 25 after node 20 in a doubly linked list updating both next and prev links.",
+        "marks": 5
+      }
+    ]
+  },
+  {
+    "id": "stacks-postfix-eval",
+    "title": "Stacks, Infix-to-Postfix & Bracket Matching",
+    "courseId": "dsa",
+    "prerequisites": ["arrays-pointers"],
+    "examFrequency": "high",
+    "summary": "LIFO push/pop stack trace for operator precedence conversion and expression evaluation.",
+    "sampleProblems": [
+      {
+        "text": "Convert infix A + B * (C - D) / E into postfix using an operator stack table.",
+        "marks": 10
+      },
+      { "text": "Evaluate postfix expression 6 2 3 + - 3 8 2 / + * step by step.", "marks": 5 }
+    ]
+  },
+  {
+    "id": "queues-circular-buffer",
+    "title": "Circular Queues & Deques",
+    "courseId": "dsa",
+    "prerequisites": ["arrays-pointers"],
+    "examFrequency": "medium",
+    "summary": "Modular front and rear index arithmetic for bounded FIFO buffers.",
+    "sampleProblems": [
+      {
+        "text": "Trace a size-5 circular queue through Enqueue(10,20,30,40), Dequeue(), Dequeue(), Enqueue(50,60).",
+        "marks": 10
+      },
+      {
+        "text": "Distinguish full vs empty condition in a circular array queue with (rear + 1) % N == front.",
+        "marks": 3
+      }
+    ]
+  },
+  {
+    "id": "bst-operations",
+    "title": "Binary Search Tree Insert, Delete & Traversals",
+    "courseId": "dsa",
+    "prerequisites": ["singly-doubly-linked-list"],
+    "examFrequency": "high",
+    "traceEngine": "bst",
+    "summary": "BST ordering invariant, inorder successor two-child deletion, and Pre/In/Postorder traversals.",
+    "sampleProblems": [
+      {
+        "text": "Insert [50, 30, 70, 20, 40, 60, 80] into an empty BST, then delete 30 and 50 showing each tree.",
+        "marks": 10
+      },
+      {
+        "text": "Write the Preorder, Inorder, and Postorder sequences of the resulting BST.",
+        "marks": 5
+      }
+    ]
+  },
+  {
+    "id": "avl-rotations",
+    "title": "AVL Tree Balance Factors & Rotations",
+    "courseId": "dsa",
+    "prerequisites": ["bst-operations"],
+    "examFrequency": "high",
+    "traceEngine": "avl",
+    "summary": "Self-balancing height invariants using LL, RR, LR, and RL single and double rotations.",
+    "sampleProblems": [
+      {
+        "text": "Insert [10, 20, 30, 25, 28, 15] into an initially empty AVL tree showing balance factors and rotations.",
+        "marks": 15
+      },
+      {
+        "text": "Compare LR double rotation against single right rotation with a minimal counterexample.",
+        "marks": 5
+      }
+    ]
+  },
+  {
+    "id": "binary-heap-priority-queue",
+    "title": "Binary Heaps & Heapify",
+    "courseId": "dsa",
+    "prerequisites": ["arrays-pointers"],
+    "examFrequency": "high",
+    "traceEngine": "heapOps",
+    "summary": "Array-backed complete tree using percolate-up insert, extract-min/max, and O(n) bottom-up buildHeap.",
+    "sampleProblems": [
+      {
+        "text": "Build a max-heap bottom-up from [4, 10, 3, 5, 1, 8, 7] and extract the top two elements.",
+        "marks": 10
+      },
+      {
+        "text": "Prove why Floyd's bottom-up buildHeap runs in O(n) rather than O(n log n).",
+        "marks": 5
+      }
+    ]
+  },
+  {
+    "id": "hash-tables-probing",
+    "title": "Hash Tables: Chaining, Linear & Quadratic Probing",
+    "courseId": "dsa",
+    "prerequisites": ["arrays-pointers"],
+    "examFrequency": "high",
+    "traceEngine": "hashTable",
+    "summary": "Modulo hashing, load factor analysis, primary/secondary clustering, and tombstone deletion.",
+    "sampleProblems": [
+      {
+        "text": "Insert keys [22, 15, 29, 36, 8, 43] into a table of size 7 (h(k)=k mod 7) using linear probing and quadratic probing.",
+        "marks": 10
+      },
+      {
+        "text": "Why do we mark deleted slots as tombstones instead of empty in open addressing?",
+        "marks": 3
+      }
+    ]
+  },
+  {
+    "id": "big-o-loop-counting",
+    "title": "Asymptotic Analysis & Loop Step Counting",
+    "courseId": "algorithms",
+    "prerequisites": ["arrays-pointers"],
+    "examFrequency": "high",
+    "traceEngine": "bigOCounting",
+    "summary": "Counting dependent nested loops, halving loops, and proving Big-O, Theta, and Omega bounds.",
+    "sampleProblems": [
+      {
+        "text": "Derive exact step count and Theta bound for nested loop (i=1..n, j=1..i, k=1..n by doubling).",
+        "marks": 10
+      },
+      { "text": "Prove 3n^2 + 5n log n = O(n^2) with explicit c and n0 witnesses.", "marks": 5 }
+    ]
+  },
+  {
+    "id": "recurrences-master-theorem",
+    "title": "Recurrence Relations & Master Theorem",
+    "courseId": "algorithms",
+    "prerequisites": ["big-o-loop-counting"],
+    "examFrequency": "high",
+    "summary": "Recursion tree method, substitution induction, and all three cases of the Master Theorem.",
+    "sampleProblems": [
+      {
+        "text": "Solve T(n) = 4T(n/2) + n^2 log n and T(n) = 2T(n/2) + n using recursion trees / Master Theorem.",
+        "marks": 10
+      },
+      {
+        "text": "Use substitution method to verify T(n) = 2T(floor(n/2)) + n is O(n log n).",
+        "marks": 5
+      }
+    ]
+  },
+  {
+    "id": "elementary-sorts",
+    "title": "Bubble, Selection & Insertion Sort Traces",
+    "courseId": "algorithms",
+    "prerequisites": ["big-o-loop-counting"],
+    "examFrequency": "medium",
+    "traceEngine": "insertionSort",
+    "summary": "Pass-by-pass comparisons, swaps, stability, and nearly-sorted best-case behavior.",
+    "sampleProblems": [
+      {
+        "text": "Dry-run Insertion Sort on [9, 5, 1, 4, 3] showing key, shifts, and array after each pass.",
+        "marks": 5
+      },
+      {
+        "text": "Show array state after each pass of Selection Sort vs Bubble Sort on [7, 2, 6, 1].",
+        "marks": 5
+      }
+    ]
+  },
+  {
+    "id": "merge-sort",
+    "title": "Merge Sort Divide & Conquer Trace",
+    "courseId": "algorithms",
+    "prerequisites": ["recurrences-master-theorem"],
+    "examFrequency": "high",
+    "traceEngine": "mergeSort",
+    "summary": "Recursive split tree, two-finger sorted subarray merge, stability, and O(n log n) recurrence.",
+    "sampleProblems": [
+      {
+        "text": "Draw the complete split and merge recursion tree of Merge Sort on [38, 27, 43, 3, 9, 82, 10].",
+        "marks": 10
+      },
+      { "text": "Why does standard Merge Sort require O(n) auxiliary space?", "marks": 3 }
+    ]
+  },
+  {
+    "id": "quicksort-lomuto-hoare",
+    "title": "QuickSort: Lomuto & Hoare Partitions",
+    "courseId": "algorithms",
+    "prerequisites": ["recurrences-master-theorem"],
+    "examFrequency": "high",
+    "traceEngine": "quickSortLomuto",
+    "summary": "Pivot selection, boundary pointer i/j swaps, worst-case O(n^2) vs average O(n log n).",
+    "sampleProblems": [
+      {
+        "text": "Trace Lomuto partition on [8, 3, 7, 1, 5] showing i, j, swaps, and final pivot index.",
+        "marks": 10
+      },
+      {
+        "text": "Trace Hoare partition on [5, 3, 8, 4, 2, 7, 1] and state why worst case occurs on sorted input.",
+        "marks": 10
+      }
+    ]
+  },
+  {
+    "id": "heap-sort",
+    "title": "Heap Sort In-Place Trace",
+    "courseId": "algorithms",
+    "prerequisites": ["binary-heap-priority-queue"],
+    "examFrequency": "medium",
+    "traceEngine": "heapSort",
+    "summary": "Max-heap construction followed by root-to-end swaps and shrinking sift-down.",
+    "sampleProblems": [
+      {
+        "text": "Trace Heap Sort on [12, 11, 13, 5, 6, 7] showing build-heap and every extract-max swap.",
+        "marks": 10
+      },
+      { "text": "Is Heap Sort stable? Justify with a 3-element counterexample.", "marks": 3 }
+    ]
+  },
+  {
+    "id": "bfs-dfs-traversals",
+    "title": "Graph Traversals: BFS & DFS Edge Classification",
+    "courseId": "algorithms",
+    "prerequisites": ["queues-circular-buffer", "stacks-postfix-eval"],
+    "examFrequency": "high",
+    "traceEngine": "bfs",
+    "summary": "Queue-driven BFS shortest hop tree and DFS discovery/finish timestamps with tree/back/cross edges.",
+    "sampleProblems": [
+      {
+        "text": "Run BFS from node S showing queue contents, visited set, and parent/distance arrays.",
+        "marks": 10
+      },
+      {
+        "text": "Run DFS on a directed graph to compute d[u]/f[u] times and classify all edges.",
+        "marks": 10
+      }
+    ]
+  },
+  {
+    "id": "topological-sort",
+    "title": "Topological Sort (Kahn's & DFS)",
+    "courseId": "algorithms",
+    "prerequisites": ["bfs-dfs-traversals"],
+    "examFrequency": "medium",
+    "traceEngine": "topologicalSort",
+    "summary": "In-degree zero queue ordering for DAGs and cycle detection.",
+    "sampleProblems": [
+      {
+        "text": "Trace Kahn's algorithm on a 6-course prerequisite DAG showing in-degrees and queue state.",
+        "marks": 10
+      },
+      {
+        "text": "How does Kahn's algorithm detect whether a directed graph contains a cycle?",
+        "marks": 3
+      }
+    ]
+  },
+  {
+    "id": "dijkstra-shortest-path",
+    "title": "Dijkstra's Single-Source Shortest Path",
+    "courseId": "algorithms",
+    "prerequisites": ["bfs-dfs-traversals", "binary-heap-priority-queue"],
+    "examFrequency": "high",
+    "traceEngine": "dijkstra",
+    "summary": "Greedy priority-queue vertex settlement and edge relaxation for non-negative graphs.",
+    "sampleProblems": [
+      {
+        "text": "Run Dijkstra from A on graph (A->B:2, A->C:5, B->C:1, B->D:4, C->D:2) showing every relaxation table.",
+        "marks": 10
+      },
+      {
+        "text": "Give a small graph with one negative edge where Dijkstra produces the wrong shortest path.",
+        "marks": 5
+      }
+    ]
+  },
+  {
+    "id": "bellman-ford",
+    "title": "Bellman-Ford & Negative Cycle Detection",
+    "courseId": "algorithms",
+    "prerequisites": ["dijkstra-shortest-path"],
+    "examFrequency": "high",
+    "traceEngine": "bellmanFord",
+    "summary": "V-1 full edge relaxation passes and V-th pass negative-weight cycle witness.",
+    "sampleProblems": [
+      {
+        "text": "Execute Bellman-Ford pass by pass on a 5-vertex graph containing negative edges.",
+        "marks": 10
+      },
+      {
+        "text": "Why are exactly |V| - 1 relaxation passes sufficient when no negative cycle is reachable?",
+        "marks": 5
+      }
+    ]
+  },
+  {
+    "id": "prim-kruskal-mst",
+    "title": "Minimum Spanning Trees: Prim & Kruskal (Union-Find)",
+    "courseId": "algorithms",
+    "prerequisites": ["bfs-dfs-traversals"],
+    "examFrequency": "high",
+    "traceEngine": "kruskal",
+    "summary": "Cut property vs sorted-edge Union-Find with path compression and union by rank.",
+    "sampleProblems": [
+      {
+        "text": "Find the MST of a 6-vertex weighted graph using Kruskal's algorithm showing sorted edges and Union-Find sets.",
+        "marks": 10
+      },
+      {
+        "text": "Trace Prim's algorithm starting at A showing key[] and parent[] updates.",
+        "marks": 10
+      }
+    ]
+  },
+  {
+    "id": "knapsack-dp",
+    "title": "0/1 Knapsack Dynamic Programming Table",
+    "courseId": "algorithms",
+    "prerequisites": ["recurrences-master-theorem"],
+    "examFrequency": "high",
+    "traceEngine": "knapsackDP",
+    "summary": "Bottom-up 2D DP table construction, recurrence transition, and backtracking selected items.",
+    "sampleProblems": [
+      {
+        "text": "Fill the 0/1 Knapsack DP table for items w=[2,3,4,5], v=[3,4,5,6] and capacity W=5, then backtrack items.",
+        "marks": 15
+      },
+      {
+        "text": "Compare greedy fractional knapsack against 0/1 knapsack on an example where greedy fails.",
+        "marks": 5
+      }
+    ]
+  },
+  {
+    "id": "lcs-dp",
+    "title": "Longest Common Subsequence (LCS) DP",
+    "courseId": "algorithms",
+    "prerequisites": ["knapsack-dp"],
+    "examFrequency": "high",
+    "traceEngine": "lcsDP",
+    "summary": "2D string match/mismatch DP recurrence with diagonal and max-neighbor pointer backtracking.",
+    "sampleProblems": [
+      {
+        "text": "Compute the LCS DP table for X = 'ABCBDAB' and Y = 'BDCABA' and reconstruct an LCS.",
+        "marks": 10
+      },
+      {
+        "text": "State time and space complexity of LCS and how to optimize space to O(min(m, n)) for length only.",
+        "marks": 5
+      }
+    ]
+  },
+  {
+    "id": "cpu-scheduling-nonpreemptive",
+    "title": "CPU Scheduling: FCFS, SJF & Priority",
+    "courseId": "os",
+    "prerequisites": ["queues-circular-buffer"],
+    "examFrequency": "high",
+    "traceEngine": "sjf",
+    "summary": "Gantt charts, completion/turnaround/waiting time formulas, and convoy effect.",
+    "sampleProblems": [
+      {
+        "text": "Draw Gantt charts and compute avg waiting & turnaround time for FCFS and non-preemptive SJF on 4 processes.",
+        "marks": 10
+      },
+      { "text": "Explain starvation in Priority scheduling and how aging solves it.", "marks": 3 }
+    ]
+  },
+  {
+    "id": "cpu-scheduling-preemptive",
+    "title": "Preemptive CPU Scheduling: SRTF & Round Robin",
+    "courseId": "os",
+    "prerequisites": ["cpu-scheduling-nonpreemptive"],
+    "examFrequency": "high",
+    "traceEngine": "roundRobin",
+    "summary": "Quantum-sliced ready queue rotation (RR) and remaining-time preemption (SRTF).",
+    "sampleProblems": [
+      {
+        "text": "Construct Gantt chart and waiting times for Round Robin (quantum q=3) on processes with staggered arrivals.",
+        "marks": 10
+      },
+      { "text": "Trace SRTF and compare context switch count against Round Robin.", "marks": 10 }
+    ]
+  },
+  {
+    "id": "bankers-algorithm",
+    "title": "Deadlocks & Banker's Safety Algorithm",
+    "courseId": "os",
+    "prerequisites": ["cpu-scheduling-preemptive"],
+    "examFrequency": "high",
+    "traceEngine": "bankersAlgorithm",
+    "summary": "Need matrix calculation (Max - Allocation), Work/Finish vector iteration, and safe sequence proof.",
+    "sampleProblems": [
+      {
+        "text": "Compute Need matrix and determine whether the system is in a safe state using Banker's algorithm; find a safe sequence.",
+        "marks": 15
+      },
+      {
+        "text": "Process P1 requests (1, 0, 2): trace whether the request can be granted safely.",
+        "marks": 5
+      }
+    ]
+  },
+  {
+    "id": "page-replacement-algorithms",
+    "title": "Virtual Memory Page Replacement: FIFO, LRU & Optimal",
+    "courseId": "os",
+    "prerequisites": ["queues-circular-buffer"],
+    "examFrequency": "high",
+    "traceEngine": "lruPage",
+    "summary": "Frame table trace, hit/fault counting, Belady's anomaly, and Belady's optimal lookahead.",
+    "sampleProblems": [
+      {
+        "text": "Given reference string 7,0,1,2,0,3,0,4,2,3,0,3,2 and 3 frames, trace FIFO, LRU, and Optimal and count page faults.",
+        "marks": 15
+      },
+      {
+        "text": "Explain Belady's anomaly with an explicit 3-frame vs 4-frame FIFO example.",
+        "marks": 5
+      }
+    ]
+  },
+  {
+    "id": "disk-scheduling",
+    "title": "Disk Arm Scheduling: SSTF, SCAN & C-SCAN",
+    "courseId": "os",
+    "prerequisites": ["cpu-scheduling-nonpreemptive"],
+    "examFrequency": "medium",
+    "traceEngine": "scanDisk",
+    "summary": "Total head seek movement calculation along cylinder tracks [0..199].",
+    "sampleProblems": [
+      {
+        "text": "Starting at cylinder 53 moving toward 199, compute total seek distance for SSTF, SCAN, and C-SCAN on [98,183,37,122,14,124,65,67].",
+        "marks": 10
+      },
+      { "text": "Why does C-SCAN provide more uniform wait times than SCAN?", "marks": 3 }
+    ]
+  },
+  {
+    "id": "er-relational-model",
+    "title": "ER Modeling & Relational Schema Mapping",
+    "courseId": "dbms",
+    "prerequisites": [],
+    "examFrequency": "medium",
+    "summary": "Converting entities, weak entities, M:N relationships, and ISA hierarchies into SQL tables.",
+    "sampleProblems": [
+      {
+        "text": "Convert a University Course-Enrollment ER diagram with weak entity ExamSection into normalized relational schemas with PK/FK.",
+        "marks": 10
+      },
+      {
+        "text": "How are total participation and 1:N cardinality enforced in relational tables?",
+        "marks": 3
+      }
+    ]
+  },
+  {
+    "id": "relational-algebra",
+    "title": "Relational Algebra Queries & Execution Trees",
+    "courseId": "dbms",
+    "prerequisites": ["er-relational-model"],
+    "examFrequency": "high",
+    "traceEngine": "relationalAlgebra",
+    "summary": "Select (sigma), Project (pi), Natural Join, Set Difference, and division operator traces.",
+    "sampleProblems": [
+      {
+        "text": "Evaluate pi_name(sigma_grade='A'(Student |x| Enroll)) step by step on sample relation tables.",
+        "marks": 10
+      },
+      {
+        "text": "Express 'students who enrolled in all CS courses' using relational algebra division or difference.",
+        "marks": 5
+      }
+    ]
+  },
+  {
+    "id": "bplus-tree-indexing",
+    "title": "B+ Tree Indexing & Node Splits",
+    "courseId": "dbms",
+    "prerequisites": ["bst-operations"],
+    "examFrequency": "high",
+    "traceEngine": "bPlusTree",
+    "summary": "Order-p leaf/internal splits, copy-up vs push-up key promotion, and linked leaf range scans.",
+    "sampleProblems": [
+      {
+        "text": "Insert keys [5, 15, 25, 35, 45, 20, 30] into an order-3 B+ tree showing every leaf and internal node split.",
+        "marks": 15
+      },
+      {
+        "text": "Explain why B+ trees duplicate leaf keys in internal nodes whereas B trees do not.",
+        "marks": 5
+      }
+    ]
+  },
+  {
+    "id": "functional-dependencies-normal-forms",
+    "title": "Functional Dependencies, 2NF, 3NF & BCNF",
+    "courseId": "dbms",
+    "prerequisites": ["er-relational-model"],
+    "examFrequency": "high",
+    "traceEngine": "normalization",
+    "summary": "Attribute closure X+, candidate keys, lossless-join & dependency-preserving decomposition.",
+    "sampleProblems": [
+      {
+        "text": "Given R(A,B,C,D,E) and F={AB->C, C->D, B->E}, find all candidate keys, highest normal form, and decompose to BCNF/3NF.",
+        "marks": 15
+      },
+      {
+        "text": "Test whether decomposition R1(A,B,C), R2(C,D,E) is lossless using the common-attribute key rule.",
+        "marks": 5
+      }
+    ]
+  },
+  {
+    "id": "transactions-acid-concurrency",
+    "title": "ACID Transactions, Serializability & Two-Phase Locking",
+    "courseId": "dbms",
+    "prerequisites": ["relational-algebra"],
+    "examFrequency": "high",
+    "summary": "Precedence graph cycle test for conflict serializability and strict 2PL lock scheduling.",
+    "sampleProblems": [
+      {
+        "text": "Draw the precedence graph for schedule R1(X), W2(X), W1(Y), R2(Y), W2(Y) and determine if it is conflict serializable.",
+        "marks": 10
+      },
+      { "text": "Why does Strict 2PL prevent cascading aborts?", "marks": 5 }
+    ]
+  },
+  {
+    "id": "osi-tcpip-encapsulation",
+    "title": "OSI & TCP/IP Layers, Framing & Encapsulation",
+    "courseId": "networks",
+    "prerequisites": [],
+    "examFrequency": "medium",
+    "summary": "Protocol headers per layer, MTU fragmentation offsets, and end-to-end vs hop-by-hop delivery.",
+    "sampleProblems": [
+      {
+        "text": "Fragment a 4000-byte IP packet over a link with MTU 1500 showing length, MF flag, and offset per fragment.",
+        "marks": 10
+      },
+      {
+        "text": "List PDU names and addressing identifiers at Application, Transport, Network, and Data Link layers.",
+        "marks": 3
+      }
+    ]
+  },
+  {
+    "id": "ipv4-cidr-subnetting",
+    "title": "IPv4 CIDR Subnetting & VLSM",
+    "courseId": "networks",
+    "prerequisites": ["osi-tcpip-encapsulation"],
+    "examFrequency": "high",
+    "traceEngine": "subnettingCidr",
+    "summary": "Bitmask arithmetic for network address, broadcast, usable host range, and VLSM allocation.",
+    "sampleProblems": [
+      {
+        "text": "Allocate VLSM subnets from 192.168.10.0/24 for departments needing 100, 50, and 20 hosts.",
+        "marks": 10
+      },
+      {
+        "text": "Calculate network ID, broadcast address, and usable hosts for 172.16.45.130/26.",
+        "marks": 5
+      }
+    ]
+  },
+  {
+    "id": "tcp-flow-congestion-control",
+    "title": "TCP Handshake, Sliding Window & Congestion Control",
+    "courseId": "networks",
+    "prerequisites": ["osi-tcpip-encapsulation"],
+    "examFrequency": "high",
+    "summary": "Slow Start exponential growth, AIMD congestion avoidance, 3 duplicate ACKs vs timeout.",
+    "sampleProblems": [
+      {
+        "text": "Trace cwnd and ssthresh for 12 RTTs starting at cwnd=1, ssthresh=16 with a 3-dup-ACK event at RTT 6 and timeout at RTT 10.",
+        "marks": 10
+      },
+      { "text": "Why does TCP use a 3-way handshake instead of 2-way?", "marks": 5 }
+    ]
+  },
+  {
+    "id": "routing-distance-vector-link-state",
+    "title": "Routing Algorithms: Distance Vector vs Link State",
+    "courseId": "networks",
+    "prerequisites": ["dijkstra-shortest-path", "bellman-ford"],
+    "examFrequency": "medium",
+    "summary": "Count-to-infinity problem, split horizon/poison reverse, and OSPF flooding.",
+    "sampleProblems": [
+      {
+        "text": "Illustrate the count-to-infinity loop in Distance Vector when a link breaks and explain poisoned reverse.",
+        "marks": 10
+      },
+      {
+        "text": "Compare OSPF (Link State) and RIP (Distance Vector) on convergence speed and message overhead.",
+        "marks": 5
+      }
+    ]
+  },
+  {
+    "id": "dns-http-tls",
+    "title": "DNS Resolution, HTTP/2 & TLS Handshake",
+    "courseId": "networks",
+    "prerequisites": ["tcp-flow-congestion-control"],
+    "examFrequency": "low",
+    "summary": "Iterative vs recursive DNS queries, RTT calculation, and asymmetric/symmetric TLS keys.",
+    "sampleProblems": [
+      {
+        "text": "Trace DNS iterative resolution + TCP + HTTP request RTTs for loading a page with 4 uncached objects.",
+        "marks": 10
+      },
+      {
+        "text": "Why does TLS use RSA/ECDHE only during the handshake and switch to AES for data?",
+        "marks": 3
+      }
+    ]
+  },
+  {
+    "id": "dfa-design-execution",
+    "title": "Deterministic Finite Automata (DFA) Design & Run",
+    "courseId": "toc",
+    "prerequisites": ["discrete-sets-logic"],
+    "examFrequency": "high",
+    "traceEngine": "dfaRun",
+    "summary": "Formal 5-tuple (Q, Sigma, delta, q0, F), state transition trace, and complement/product DFAs.",
+    "sampleProblems": [
+      {
+        "text": "Design a DFA over {0,1} accepting binary strings divisible by 3 and trace input '1001'.",
+        "marks": 10
+      },
+      {
+        "text": "Construct a DFA accepting strings over {a,b} that contain 'aba' as a substring.",
+        "marks": 5
+      }
+    ]
+  },
+  {
+    "id": "nfa-to-dfa-subset",
+    "title": "NFA & Epsilon-NFA to DFA (Subset Construction)",
+    "courseId": "toc",
+    "prerequisites": ["dfa-design-execution"],
+    "examFrequency": "high",
+    "traceEngine": "nfaToDfa",
+    "summary": "Computing epsilon-closures and reachable subset power-set transitions systematically.",
+    "sampleProblems": [
+      {
+        "text": "Convert the given epsilon-NFA to an equivalent DFA using subset construction and list all reachable state subsets.",
+        "marks": 15
+      },
+      {
+        "text": "Compute eps-closure(q0) and eps-closure(delta(eps-closure(q0), 'a')) on a 4-state NFA.",
+        "marks": 5
+      }
+    ]
+  },
+  {
+    "id": "regex-thompson-kleene",
+    "title": "Regular Expressions, Thompson NFA & Pumping Lemma",
+    "courseId": "toc",
+    "prerequisites": ["nfa-to-dfa-subset"],
+    "examFrequency": "high",
+    "traceEngine": "regexToNfa",
+    "summary": "Inductive Thompson construction for union/concat/star and non-regular proofs via Pumping Lemma.",
+    "sampleProblems": [
+      {
+        "text": "Construct the Thompson epsilon-NFA step by step for regular expression (a|b)*abb.",
+        "marks": 10
+      },
+      {
+        "text": "Prove L = { a^n b^n | n >= 0 } is not regular using the Pumping Lemma.",
+        "marks": 10
+      }
+    ]
+  },
+  {
+    "id": "cfg-cnf-pda",
+    "title": "Context-Free Grammars, CNF & Pushdown Automata",
+    "courseId": "toc",
+    "prerequisites": ["regex-thompson-kleene"],
+    "examFrequency": "high",
+    "summary": "Ambiguity parse trees, Chomsky Normal Form elimination rules, and PDA stack transitions.",
+    "sampleProblems": [
+      {
+        "text": "Convert grammar S -> aSb | ab | eps into Chomsky Normal Form (CNF).",
+        "marks": 10
+      },
+      {
+        "text": "Design a PDA accepting { w c w^R | w in {a,b}* } showing instantaneous descriptions.",
+        "marks": 10
+      }
+    ]
+  },
+  {
+    "id": "turing-machines-decidability",
+    "title": "Turing Machines, Halting Problem & Reductions",
+    "courseId": "toc",
+    "prerequisites": ["cfg-cnf-pda"],
+    "examFrequency": "medium",
+    "summary": "Tape head transitions, decidable vs recognizable languages, and diagonalization proof of HALT_TM.",
+    "sampleProblems": [
+      {
+        "text": "Design a 1-tape Turing machine that increments a binary integer by 1 and trace input '1011'.",
+        "marks": 10
+      },
+      {
+        "text": "Outline why A_TM is recognizable but undecidable using diagonalization.",
+        "marks": 5
+      }
+    ]
+  },
+  {
+    "id": "lexical-analysis-scanners",
+    "title": "Lexical Analysis, Tokenization & Maximal Munch",
+    "courseId": "compiler",
+    "prerequisites": ["regex-thompson-kleene"],
+    "examFrequency": "medium",
+    "summary": "Longest-match rule, regex priority disambiguation, and two-buffer sentinel scanning.",
+    "sampleProblems": [
+      {
+        "text": "Trace maximal munch tokenization on 'ifx == >= 42.5e-2' given keyword/identifier/operator regex rules.",
+        "marks": 5
+      },
+      {
+        "text": "Explain why a compiler separates lexical analysis from syntax parsing.",
+        "marks": 3
+      }
+    ]
+  },
+  {
+    "id": "left-recursion-factoring",
+    "title": "Left Recursion Elimination & Left Factoring",
+    "courseId": "compiler",
+    "prerequisites": ["cfg-cnf-pda"],
+    "examFrequency": "high",
+    "summary": "Rewriting immediate and indirect left recursion and extracting common prefixes for top-down parsers.",
+    "sampleProblems": [
+      {
+        "text": "Eliminate left recursion and left-factor the expression/if-else grammar so it becomes LL(1)-ready.",
+        "marks": 10
+      },
+      {
+        "text": "Why does a top-down recursive descent parser loop infinitely on left-recursive productions?",
+        "marks": 3
+      }
+    ]
+  },
+  {
+    "id": "first-follow-sets",
+    "title": "FIRST & FOLLOW Sets Fixed-Point Computation",
+    "courseId": "compiler",
+    "prerequisites": ["left-recursion-factoring"],
+    "examFrequency": "high",
+    "traceEngine": "firstFollow",
+    "summary": "Iterative fixed-point table for nullable symbols, FIRST(X), and FOLLOW(A).",
+    "sampleProblems": [
+      {
+        "text": "Compute FIRST and FOLLOW sets for E -> TE', E' -> +TE'|eps, T -> FT', T' -> *FT'|eps, F -> (E)|id.",
+        "marks": 10
+      },
+      {
+        "text": "When does epsilon belong to FIRST(alpha) and how does that affect FOLLOW?",
+        "marks": 3
+      }
+    ]
+  },
+  {
+    "id": "ll1-parsing-table",
+    "title": "LL(1) Predictive Parsing Table & Stack Trace",
+    "courseId": "compiler",
+    "prerequisites": ["first-follow-sets"],
+    "examFrequency": "high",
+    "traceEngine": "ll1Table",
+    "summary": "Populating M[A, a] entries, detecting LL(1) conflicts, and tracing stack input parsing.",
+    "sampleProblems": [
+      {
+        "text": "Build the LL(1) parsing table from FIRST/FOLLOW and trace input 'id + id * id $' using the parse stack.",
+        "marks": 15
+      },
+      {
+        "text": "State the condition on FIRST/FOLLOW sets that guarantees a grammar has no LL(1) table conflicts.",
+        "marks": 3
+      }
+    ]
+  },
+  {
+    "id": "lr-parsing-tac-codegen",
+    "title": "LR(0)/SLR Shift-Reduce & Three-Address Code (TAC)",
+    "courseId": "compiler",
+    "prerequisites": ["ll1-parsing-table"],
+    "examFrequency": "medium",
+    "summary": "Closure/GOTO item sets, shift-reduce stack actions, and quadruple TAC generation.",
+    "sampleProblems": [
+      {
+        "text": "Translate 'while (a < b) do x = y + z * 2' into Three-Address Code (TAC) with backpatching labels.",
+        "marks": 10
+      },
+      { "text": "Differentiate shift-reduce vs reduce-reduce conflicts in LR parsing.", "marks": 5 }
+    ]
+  },
+  {
+    "id": "twos-complement-ieee754",
+    "title": "Number Systems, Two's Complement & IEEE-754 Floats",
+    "courseId": "coa",
+    "prerequisites": [],
+    "examFrequency": "high",
+    "traceEngine": "numberConversions",
+    "summary": "Base conversions, signed overflow rule, and 32-bit IEEE-754 sign/exponent/mantissa encoding.",
+    "sampleProblems": [
+      {
+        "text": "Convert -13.625 decimal to 32-bit IEEE-754 single precision hex step by step.",
+        "marks": 10
+      },
+      {
+        "text": "Perform 8-bit two's complement subtraction 34 - 57 and test for signed overflow.",
+        "marks": 5
+      }
+    ]
+  },
+  {
+    "id": "alu-cpu-datapath",
+    "title": "Single-Cycle Datapath & Control Signals",
+    "courseId": "coa",
+    "prerequisites": ["twos-complement-ieee754"],
+    "examFrequency": "medium",
+    "summary": "Instruction fetch, register file read, ALU control, and mux control lines for R-type/lw/sw/beq.",
+    "sampleProblems": [
+      {
+        "text": "Trace active datapath units and RegDst/ALUSrc/MemWrite/Branch control signals for 'lw $t0, 8($s1)'.",
+        "marks": 10
+      },
+      { "text": "What determines the minimum clock period of a single-cycle CPU?", "marks": 3 }
+    ]
+  },
+  {
+    "id": "pipelining-hazards",
+    "title": "5-Stage Pipelining & Hazard Resolution",
+    "courseId": "coa",
+    "prerequisites": ["alu-cpu-datapath"],
+    "examFrequency": "high",
+    "summary": "IF/ID/EX/MEM/WB pipeline diagrams, forwarding paths, load-use stalls, and branch flushes.",
+    "sampleProblems": [
+      {
+        "text": "Draw the pipeline cycle diagram for 4 dependent instructions showing forwarding vs stall cycles.",
+        "marks": 10
+      },
+      {
+        "text": "Compute speedup of a 5-stage pipeline when 20% of instructions are load-use hazards causing 1 stall.",
+        "marks": 5
+      }
+    ]
+  },
+  {
+    "id": "cache-mapping-amat",
+    "title": "Cache Mapping (Direct, Set-Assoc) & AMAT",
+    "courseId": "coa",
+    "prerequisites": ["alu-cpu-datapath"],
+    "examFrequency": "high",
+    "summary": "Tag/Index/Offset bit splitting, hit/miss trace sequences, and Average Memory Access Time.",
+    "sampleProblems": [
+      {
+        "text": "Split a 32-bit address into Tag, Index, and Offset for a 16KB 4-way set-associative cache with 64B blocks.",
+        "marks": 10
+      },
+      {
+        "text": "Trace hits and misses for byte addresses [0, 4, 16, 132, 232, 160, 0] in a 4-block direct-mapped cache.",
+        "marks": 10
+      }
+    ]
+  },
+  {
+    "id": "virtual-memory-tlb",
+    "title": "Page Tables, TLB & Multi-Level Address Translation",
+    "courseId": "coa",
+    "prerequisites": ["cache-mapping-amat", "page-replacement-algorithms"],
+    "examFrequency": "medium",
+    "summary": "Virtual page number to physical frame translation, TLB hit speedup, and page table size math.",
+    "sampleProblems": [
+      {
+        "text": "Calculate page table entry count and memory size for 32-bit virtual addresses with 4KB pages.",
+        "marks": 5
+      },
+      {
+        "text": "Compute effective access time given TLB hit rate 95%, TLB time 1ns, and RAM access 80ns.",
+        "marks": 5
+      }
+    ]
+  },
+  {
+    "id": "boolean-algebra-canonical",
+    "title": "Boolean Algebra, Minterms & Canonical SOP/POS",
+    "courseId": "digital-logic",
+    "prerequisites": [],
+    "examFrequency": "medium",
+    "summary": "De Morgan's laws, algebraic simplification, and Sum-of-Products / Product-of-Sums conversion.",
+    "sampleProblems": [
+      {
+        "text": "Simplify F = A'BC + AB'C' + AB'C + ABC' + ABC algebraically and verify via truth table.",
+        "marks": 5
+      },
+      { "text": "Convert F(A,B,C) = A + B'C into canonical Sum of Minterms.", "marks": 5 }
+    ]
+  },
+  {
+    "id": "karnaugh-maps",
+    "title": "Truth Tables & 4-Variable Karnaugh Maps (K-Maps)",
+    "courseId": "digital-logic",
+    "prerequisites": ["boolean-algebra-canonical"],
+    "examFrequency": "high",
+    "traceEngine": "truthTableKMap",
+    "summary": "Gray-code K-Map grouping, prime implicants, essential prime implicants, and don't-care (X) terms.",
+    "sampleProblems": [
+      {
+        "text": "Minimize F(A,B,C,D) = sum m(0,1,2,5,8,9,10) + d(4,12) using a 4-variable K-Map and circle prime implicants.",
+        "marks": 10
+      },
+      {
+        "text": "Identify all essential prime implicants and draw the minimal two-level NAND-NAND circuit.",
+        "marks": 5
+      }
+    ]
+  },
+  {
+    "id": "combinational-mux-adders",
+    "title": "Combinational Circuits: Adders, Decoders & Muxes",
+    "courseId": "digital-logic",
+    "prerequisites": ["karnaugh-maps"],
+    "examFrequency": "medium",
+    "summary": "Full adder carry-lookahead logic and implementing Boolean functions with 4:1 / 8:1 multiplexers.",
+    "sampleProblems": [
+      {
+        "text": "Implement F(A,B,C) = sum m(1,3,5,6) using a single 4:1 multiplexer with A, B as select lines.",
+        "marks": 10
+      },
+      { "text": "Derive carry-lookahead equations G_i and P_i for a 4-bit adder.", "marks": 5 }
+    ]
+  },
+  {
+    "id": "flip-flops-state-machines",
+    "title": "Flip-Flops, Characteristic Tables & FSM State Minimization",
+    "courseId": "digital-logic",
+    "prerequisites": ["karnaugh-maps"],
+    "examFrequency": "high",
+    "summary": "D/JK/T flip-flop excitation tables, Moore vs Mealy FSM state diagrams, and synchronous counters.",
+    "sampleProblems": [
+      {
+        "text": "Design a synchronous Mod-6 counter using JK flip-flops showing state table, K-Maps, and logic diagram.",
+        "marks": 15
+      },
+      {
+        "text": "Differentiate Moore and Mealy machines on output timing and state count.",
+        "marks": 3
+      }
+    ]
+  },
+  {
+    "id": "sequential-timing-hazards",
+    "title": "Setup/Hold Timing & Glitch Hazards",
+    "courseId": "digital-logic",
+    "prerequisites": ["flip-flops-state-machines"],
+    "examFrequency": "low",
+    "summary": "Max clock frequency from t_cq + t_comb + t_setup <= T_clk and static-1 hazard elimination.",
+    "sampleProblems": [
+      {
+        "text": "Calculate maximum safe clock frequency given FF clk-to-Q = 2ns, logic = 7ns, setup = 1.5ns.",
+        "marks": 5
+      },
+      {
+        "text": "Identify and fix a static-1 hazard in a K-Map using a redundant consensus term.",
+        "marks": 5
+      }
+    ]
+  },
+  {
+    "id": "discrete-sets-logic",
+    "title": "Propositional Logic, Quantifiers & Proof Rules",
+    "courseId": "discrete-math",
+    "prerequisites": [],
+    "examFrequency": "medium",
+    "summary": "Logical equivalences, De Morgan on quantifiers, modus tollens, and proof by contradiction.",
+    "sampleProblems": [
+      {
+        "text": "Negate the quantified statement 'For every epsilon > 0 there exists N such that for all n > N, |a_n - L| < epsilon'.",
+        "marks": 5
+      },
+      { "text": "Prove by contraposition: if n^2 + 2n is even, then n is even.", "marks": 5 }
+    ]
+  },
+  {
+    "id": "mathematical-induction",
+    "title": "Weak & Strong Mathematical Induction",
+    "courseId": "discrete-math",
+    "prerequisites": ["discrete-sets-logic"],
+    "examFrequency": "high",
+    "summary": "Base case verification, inductive hypothesis, and strong induction on recurrence bounds.",
+    "sampleProblems": [
+      {
+        "text": "Prove by strong induction that every integer n >= 12 can be formed using 4-rupee and 5-rupee stamps.",
+        "marks": 10
+      },
+      { "text": "Prove sum_{i=1}^n i*2^i = (n - 1)2^{n+1} + 2 by induction.", "marks": 5 }
+    ]
+  },
+  {
+    "id": "combinatorics-pigeonhole",
+    "title": "Counting, Permutations, Inclusion-Exclusion & Pigeonhole",
+    "courseId": "discrete-math",
+    "prerequisites": ["discrete-sets-logic"],
+    "examFrequency": "high",
+    "summary": "Stars-and-bars multisets, inclusion-exclusion principle, and Pigeonhole existence proofs.",
+    "sampleProblems": [
+      {
+        "text": "How many integer solutions exist to x1 + x2 + x3 = 15 with x_i >= 2 and x1 <= 6?",
+        "marks": 10
+      },
+      {
+        "text": "Prove that among any 52 integers, two must have either sum or difference divisible by 100.",
+        "marks": 5
+      }
+    ]
+  },
+  {
+    "id": "modular-arithmetic-gcd",
+    "title": "Modular Arithmetic, Euclidean GCD & Fermat's Little Theorem",
+    "courseId": "discrete-math",
+    "prerequisites": ["discrete-sets-logic"],
+    "examFrequency": "high",
+    "summary": "Extended Euclidean Bezout coefficients, modular inverses, and Chinese Remainder Theorem.",
+    "sampleProblems": [
+      {
+        "text": "Find the multiplicative inverse of 17 modulo 43 using the Extended Euclidean Algorithm.",
+        "marks": 10
+      },
+      { "text": "Compute 3^202 mod 11 using Fermat's Little Theorem.", "marks": 5 }
+    ]
+  },
+  {
+    "id": "graph-theory-invariants",
+    "title": "Graph Invariants, Handshaking & Euler/Planar Graphs",
+    "courseId": "discrete-math",
+    "prerequisites": ["mathematical-induction"],
+    "examFrequency": "medium",
+    "summary": "Degree sum 2|E|, Euler circuits vs Hamilton paths, and Euler's planar formula v - e + f = 2.",
+    "sampleProblems": [
+      { "text": "Prove K5 is non-planar using Euler's inequality e <= 3v - 6.", "marks": 5 },
+      {
+        "text": "Verify whether a 3-regular graph on 7 vertices can exist using the Handshaking Lemma.",
+        "marks": 3
+      }
+    ]
+  },
+  {
+    "id": "conditional-prob-bayes",
+    "title": "Conditional Probability, Total Probability & Bayes' Theorem",
+    "courseId": "probability",
+    "prerequisites": ["combinatorics-pigeonhole"],
+    "examFrequency": "high",
+    "summary": "Tree diagrams, independence checks, false positive paradoxes, and posterior updating.",
+    "sampleProblems": [
+      {
+        "text": "A medical test has 98% sensitivity and 4% false positive rate on a disease with 1% prevalence. Compute P(Disease | Positive).",
+        "marks": 10
+      },
+      {
+        "text": "Distinguish mutually exclusive events from independent events with an example.",
+        "marks": 3
+      }
+    ]
+  },
+  {
+    "id": "discrete-distributions",
+    "title": "Discrete Random Variables: Binomial, Geometric & Poisson",
+    "courseId": "probability",
+    "prerequisites": ["conditional-prob-bayes"],
+    "examFrequency": "high",
+    "summary": "PMF tables, expected value E[X], variance Var(X) = E[X^2] - E[X]^2, and Poisson approximation.",
+    "sampleProblems": [
+      {
+        "text": "Compute E[X] and Var(X) for a Binomial(n=5, p=0.4) variable and find P(X >= 2).",
+        "marks": 10
+      },
+      {
+        "text": "Derive memoryless property P(X > s + t | X > s) = P(X > t) for the Geometric distribution.",
+        "marks": 5
+      }
+    ]
+  },
+  {
+    "id": "continuous-normal-clt",
+    "title": "Normal Distribution, Z-Scores & Central Limit Theorem",
+    "courseId": "probability",
+    "prerequisites": ["discrete-distributions"],
+    "examFrequency": "high",
+    "summary": "PDF integration, Gaussian standardization Z = (X - mu)/sigma, and sample mean CLT bounds.",
+    "sampleProblems": [
+      {
+        "text": "Server response times have mean 120ms and std 20ms. Approximate P(sample mean > 125ms) for n=64 requests using CLT.",
+        "marks": 10
+      },
+      {
+        "text": "Find k so f(x) = k*x*(1-x) on [0,1] is a valid PDF, then compute E[X].",
+        "marks": 5
+      }
+    ]
+  },
+  {
+    "id": "joint-covariance-correlation",
+    "title": "Joint Distributions, Covariance & Independence",
+    "courseId": "probability",
+    "prerequisites": ["continuous-normal-clt"],
+    "examFrequency": "medium",
+    "summary": "Marginal PMFs, Cov(X,Y) = E[XY] - E[X]E[Y], and Var(aX + bY).",
+    "sampleProblems": [
+      {
+        "text": "Given a 2x3 joint probability table f(x,y), compute marginals, E[X], E[Y], Cov(X,Y), and test independence.",
+        "marks": 10
+      },
+      { "text": "Construct an example where Cov(X,Y) = 0 yet X and Y are dependent.", "marks": 5 }
+    ]
+  },
+  {
+    "id": "hypothesis-testing-ci",
+    "title": "Confidence Intervals, p-Values & Hypothesis Testing",
+    "courseId": "probability",
+    "prerequisites": ["continuous-normal-clt"],
+    "examFrequency": "medium",
+    "summary": "Null vs alternative hypotheses, Type I/II errors, z-test/t-test critical regions.",
+    "sampleProblems": [
+      {
+        "text": "Construct a 95% confidence interval and run a two-tailed z-test at alpha=0.05 for sample mean 52 (n=36, sigma=6, H0: mu=50).",
+        "marks": 10
+      },
+      {
+        "text": "Explain what a p-value of 0.03 means in plain terms without common misinterpretations.",
+        "marks": 3
+      }
+    ]
+  },
+  {
+    "id": "gaussian-elimination-rref",
+    "title": "Gaussian Elimination, RREF & Linear Systems",
+    "courseId": "linear-algebra",
+    "prerequisites": [],
+    "examFrequency": "high",
+    "summary": "Elementary row operations, pivot columns, free variables, and consistency conditions.",
+    "sampleProblems": [
+      {
+        "text": "Reduce the 3x4 augmented matrix [A|b] to RREF step by step and write the parametric solution set.",
+        "marks": 10
+      },
+      {
+        "text": "Determine values of k for which system x+2y=1, 3x+ky=4 has zero, one, or infinitely many solutions.",
+        "marks": 5
+      }
+    ]
+  },
+  {
+    "id": "vector-spaces-rank-nullity",
+    "title": "Subspaces, Basis, Rank & Nullity Theorem",
+    "courseId": "linear-algebra",
+    "prerequisites": ["gaussian-elimination-rref"],
+    "examFrequency": "high",
+    "summary": "Column space C(A), null space N(A), linear independence, and rank(A) + nullity(A) = n.",
+    "sampleProblems": [
+      {
+        "text": "Find bases for Column Space and Null Space of a 3x4 matrix A and verify the Rank-Nullity Theorem.",
+        "marks": 10
+      },
+      {
+        "text": "Test whether vectors (1,2,1), (2,1,0), (1,-1,-1) are linearly independent.",
+        "marks": 5
+      }
+    ]
+  },
+  {
+    "id": "determinants-eigenvalues",
+    "title": "Determinants, Eigenvalues & Diagonalization",
+    "courseId": "linear-algebra",
+    "prerequisites": ["vector-spaces-rank-nullity"],
+    "examFrequency": "high",
+    "summary": "Characteristic polynomial det(A - lambda I) = 0, eigenspaces, and A = P D P^-1.",
+    "sampleProblems": [
+      {
+        "text": "Find eigenvalues, eigenvectors, and diagonalize A = [[4, 1], [2, 3]] into P D P^-1.",
+        "marks": 15
+      },
+      {
+        "text": "Verify trace(A) = sum(lambda_i) and det(A) = prod(lambda_i) on your result.",
+        "marks": 3
+      }
+    ]
+  },
+  {
+    "id": "orthogonality-gram-schmidt",
+    "title": "Orthogonality, Projections & Gram-Schmidt",
+    "courseId": "linear-algebra",
+    "prerequisites": ["vector-spaces-rank-nullity"],
+    "examFrequency": "medium",
+    "summary": "Least-squares projection A^T A x_hat = A^T b and orthonormal basis construction.",
+    "sampleProblems": [
+      {
+        "text": "Apply Gram-Schmidt orthogonalization to v1=(1,1,0), v2=(1,0,1), v3=(0,1,1) to produce an orthonormal basis.",
+        "marks": 10
+      },
+      { "text": "Project b = (1, 2, 3) orthogonally onto span{(1,1,0), (0,1,1)}.", "marks": 5 }
+    ]
+  },
+  {
+    "id": "svd-pca-foundations",
+    "title": "Singular Value Decomposition (SVD) & PCA Math",
+    "courseId": "linear-algebra",
+    "prerequisites": ["determinants-eigenvalues", "orthogonality-gram-schmidt"],
+    "examFrequency": "medium",
+    "summary": "Factoring A = U Sigma V^T from A^T A eigenpairs and low-rank Eckart-Young approximation.",
+    "sampleProblems": [
+      {
+        "text": "Compute the full SVD (U, Sigma, V^T) of 2x2 matrix A = [[3, 1], [1, 3]].",
+        "marks": 15
+      },
+      {
+        "text": "Explain how top-k singular values compress an image or feature matrix in PCA.",
+        "marks": 5
+      }
+    ]
+  },
+  {
+    "id": "limits-continuity-derivatives",
+    "title": "Limits, Continuity & Differentiation Rules",
+    "courseId": "calculus",
+    "prerequisites": [],
+    "examFrequency": "medium",
+    "summary": "Indeterminate forms via L'Hopital's rule, product/quotient/chain rules, and local extrema.",
+    "sampleProblems": [
+      {
+        "text": "Evaluate lim_{x->0} (e^x - 1 - x) / x^2 using L'Hopital's rule twice.",
+        "marks": 5
+      },
+      { "text": "Find and classify critical points of f(x) = x^3 - 6x^2 + 9x + 2.", "marks": 5 }
+    ]
+  },
+  {
+    "id": "integration-techniques",
+    "title": "Integration by Substitution, Parts & Improper Integrals",
+    "courseId": "calculus",
+    "prerequisites": ["limits-continuity-derivatives"],
+    "examFrequency": "medium",
+    "summary": "u-substitution, integration by parts LIATE, partial fractions, and convergence of improper integrals.",
+    "sampleProblems": [
+      {
+        "text": "Evaluate integral x^2 * e^{-x} dx from 0 to infinity and test convergence.",
+        "marks": 10
+      },
+      { "text": "Compute integral (2x + 3) / (x^2 - 1) dx using partial fractions.", "marks": 5 }
+    ]
+  },
+  {
+    "id": "partial-derivatives-gradient",
+    "title": "Partial Derivatives, Gradient Vector & Directional Derivative",
+    "courseId": "calculus",
+    "prerequisites": ["limits-continuity-derivatives"],
+    "examFrequency": "high",
+    "summary": "Gradient nabla f, steepest ascent/descent direction, tangent planes, and multivariable extrema.",
+    "sampleProblems": [
+      {
+        "text": "Given f(x,y) = x^2 y + e^{xy}, compute grad f(1, 0) and directional derivative along u = (3/5, 4/5).",
+        "marks": 10
+      },
+      {
+        "text": "Find and classify all critical points of f(x,y) = x^3 + y^3 - 3xy using the Hessian determinant.",
+        "marks": 10
+      }
+    ]
+  },
+  {
+    "id": "multivariable-chain-jacobian",
+    "title": "Multivariable Chain Rule & Jacobian Matrix",
+    "courseId": "calculus",
+    "prerequisites": ["partial-derivatives-gradient", "vector-spaces-rank-nullity"],
+    "examFrequency": "high",
+    "summary": "Computational graph derivative flow used in backpropagation and vector-valued Jacobians.",
+    "sampleProblems": [
+      {
+        "text": "Let z = u^2 + v^2 with u = x cos y and v = x sin y. Compute dz/dx and dz/dy via the chain rule.",
+        "marks": 10
+      },
+      {
+        "text": "Compute the Jacobian matrix J_f(x, y) for f(x, y) = (x^2 - y^2, 2xy).",
+        "marks": 5
+      }
+    ]
+  },
+  {
+    "id": "taylor-series-lagrange",
+    "title": "Taylor Series Expansions & Lagrange Multipliers",
+    "courseId": "calculus",
+    "prerequisites": ["partial-derivatives-gradient"],
+    "examFrequency": "medium",
+    "summary": "Quadratic Newton approximation and constrained optimization grad f = lambda grad g.",
+    "sampleProblems": [
+      {
+        "text": "Maximize f(x, y) = xy subject to x^2 + 4y^2 = 8 using Lagrange multipliers.",
+        "marks": 10
+      },
+      { "text": "Write the 3rd-order Taylor polynomial of ln(1 + x) around x = 0.", "marks": 5 }
+    ]
+  },
+  {
+    "id": "uninformed-vs-greedy-search",
+    "title": "Heuristic Search: Greedy Best-First vs Uniform Cost",
+    "courseId": "ai",
+    "prerequisites": ["bfs-dfs-traversals"],
+    "examFrequency": "high",
+    "traceEngine": "greedyBestFirst",
+    "summary": "Frontier priority ordering f(n)=h(n) vs f(n)=g(n), completeness, and optimality tradeoffs.",
+    "sampleProblems": [
+      {
+        "text": "Trace Greedy Best-First Search from S to G using heuristic h(n), showing priority queue and expanded nodes.",
+        "marks": 10
+      },
+      {
+        "text": "Demonstrate why Greedy Best-First Search is neither complete (without visited set) nor optimal.",
+        "marks": 5
+      }
+    ]
+  },
+  {
+    "id": "astar-admissible-consistent",
+    "title": "A* Search, Admissibility & Consistency Proofs",
+    "courseId": "ai",
+    "prerequisites": ["uninformed-vs-greedy-search", "dijkstra-shortest-path"],
+    "examFrequency": "high",
+    "traceEngine": "aStar",
+    "summary": "f(n) = g(n) + h(n) frontier trace, tree vs graph optimality, and triangle inequality consistency.",
+    "sampleProblems": [
+      {
+        "text": "Trace A* Search from S to G showing Open/Closed lists and f = g + h at every expansion.",
+        "marks": 15
+      },
+      { "text": "Prove that every consistent heuristic is also admissible.", "marks": 5 }
+    ]
+  },
+  {
+    "id": "local-search-hill-climbing",
+    "title": "Local Search: Hill Climbing & Simulated Annealing",
+    "courseId": "ai",
+    "prerequisites": ["uninformed-vs-greedy-search"],
+    "examFrequency": "medium",
+    "traceEngine": "hillClimbing",
+    "summary": "Neighbor state evaluation, local maxima / plateaus / ridges, and Boltzmann acceptance exp(-deltaE/T).",
+    "sampleProblems": [
+      {
+        "text": "Trace steepest-ascent Hill Climbing on a 1D or 4-Queens landscape until a local optimum.",
+        "marks": 5
+      },
+      {
+        "text": "How does Simulated Annealing escape local maxima compared to random-restart Hill Climbing?",
+        "marks": 5
+      }
+    ]
+  },
+  {
+    "id": "minimax-alpha-beta",
+    "title": "Adversarial Games: Minimax & Alpha-Beta Pruning",
+    "courseId": "ai",
+    "prerequisites": ["bfs-dfs-traversals"],
+    "examFrequency": "high",
+    "traceEngine": "minimaxAlphaBeta",
+    "summary": "MAX/MIN backed-up values, alpha/beta bounds propagation, and identifying exact pruned subtrees.",
+    "sampleProblems": [
+      {
+        "text": "Evaluate the 3-ply Minimax game tree from left to right with Alpha-Beta pruning; cross out pruned branches.",
+        "marks": 15
+      },
+      { "text": "Why does move ordering affect how many nodes Alpha-Beta prunes?", "marks": 3 }
+    ]
+  },
+  {
+    "id": "csp-arc-consistency",
+    "title": "Constraint Satisfaction Problems & AC-3",
+    "courseId": "ai",
+    "prerequisites": ["bfs-dfs-traversals"],
+    "examFrequency": "medium",
+    "summary": "Backtracking with MRV/Degree heuristics, forward checking, and AC-3 arc consistency queue.",
+    "sampleProblems": [
+      {
+        "text": "Trace AC-3 arc consistency on 3-coloring of triangle A-B-C when domain(A)={Red}.",
+        "marks": 10
+      },
+      {
+        "text": "Explain Minimum Remaining Values (MRV) and Least Constraining Value (LCV) heuristics.",
+        "marks": 5
+      }
+    ]
+  },
+  {
+    "id": "linear-regression-ols",
+    "title": "Linear Regression, MSE Loss & Normal Equation",
+    "courseId": "ml",
+    "prerequisites": ["orthogonality-gram-schmidt", "partial-derivatives-gradient"],
+    "examFrequency": "high",
+    "traceEngine": "linearRegression",
+    "summary": "Closed-form OLS (X^T X)^-1 X^T y, residual MSE calculation, and bias-variance decomposition.",
+    "sampleProblems": [
+      {
+        "text": "Fit y = w*x + b to points (1,2), (2,3), (3,5), (4,6) using normal equations and compute final MSE.",
+        "marks": 10
+      },
+      {
+        "text": "Derive d/dw MSE(w, b) and explain why closed-form fails when features are collinear or n_features >> 10k.",
+        "marks": 5
+      }
+    ]
+  },
+  {
+    "id": "gradient-descent-optimization",
+    "title": "Gradient Descent: Step Trace & Learning Rate Tuning",
+    "courseId": "ml",
+    "prerequisites": ["linear-regression-ols"],
+    "examFrequency": "high",
+    "traceEngine": "gradientDescent",
+    "summary": "Iterative parameter update theta := theta - alpha * grad L, batch vs SGD vs Adam intuition.",
+    "sampleProblems": [
+      {
+        "text": "Perform 3 iterations of Gradient Descent on L(w) = (w - 3)^2 starting at w0 = 0 with alpha = 0.25.",
+        "marks": 10
+      },
+      {
+        "text": "Illustrate what happens when learning rate alpha is too large vs too small.",
+        "marks": 3
+      }
+    ]
+  },
+  {
+    "id": "decision-trees-entropy-gini",
+    "title": "Decision Trees: Entropy & Information Gain (ID3)",
+    "courseId": "ml",
+    "prerequisites": ["conditional-prob-bayes"],
+    "examFrequency": "high",
+    "traceEngine": "decisionTreeGain",
+    "summary": "Computing root Shannon entropy, conditional split entropy, and choosing the highest Information Gain attribute.",
+    "sampleProblems": [
+      {
+        "text": "Given 8 training examples with attributes Weather and Wind, calculate Entropy(S) and IG(Weather) vs IG(Wind) to pick the root.",
+        "marks": 15
+      },
+      {
+        "text": "Compare Gini impurity and Shannon Entropy and explain overfitting in unpruned trees.",
+        "marks": 5
+      }
+    ]
+  },
+  {
+    "id": "naive-bayes-laplace",
+    "title": "Naive Bayes Classifier & Laplace Smoothing",
+    "courseId": "ml",
+    "prerequisites": ["conditional-prob-bayes"],
+    "examFrequency": "high",
+    "traceEngine": "naiveBayes",
+    "summary": "Conditional independence likelihood products, prior probabilities, and +1 Laplace smoothing.",
+    "sampleProblems": [
+      {
+        "text": "Classify a test email 'free lottery win' using Naive Bayes with Laplace alpha=1 from a 6-email spam dataset.",
+        "marks": 10
+      },
+      {
+        "text": "Why do we add Laplace +1 smoothing and compute log-probabilities in code?",
+        "marks": 5
+      }
+    ]
+  },
+  {
+    "id": "kmeans-clustering",
+    "title": "k-Means Clustering & Convergence Trace",
+    "courseId": "ml",
+    "prerequisites": ["linear-regression-ols"],
+    "examFrequency": "high",
+    "traceEngine": "kMeans",
+    "summary": "Alternating Euclidean assignment and centroid recomputation until cluster stability.",
+    "sampleProblems": [
+      {
+        "text": "Trace 2 iterations of k-Means (k=2) on 2D points [(1,1),(2,1),(4,3),(5,4)] starting with centroids (1,1) and (5,4).",
+        "marks": 10
+      },
+      {
+        "text": "Why is k-Means sensitive to initialization and outliers? How does k-Means++ help?",
+        "marks": 5
+      }
+    ]
+  },
+  {
+    "id": "bias-variance-evaluation",
+    "title": "Overfitting, Regularization (L1/L2) & ROC/F1 Metrics",
+    "courseId": "ml",
+    "prerequisites": ["linear-regression-ols"],
+    "examFrequency": "medium",
+    "summary": "Precision, Recall, F1-score from confusion matrices and Ridge vs Lasso sparsity geometry.",
+    "sampleProblems": [
+      {
+        "text": "Compute Accuracy, Precision, Recall, and F1-score from TP=40, FP=10, FN=20, TN=130.",
+        "marks": 5
+      },
+      {
+        "text": "Explain geometrically why L1 (Lasso) produces sparse weights while L2 (Ridge) shrinks smoothly.",
+        "marks": 5
+      }
+    ]
+  },
+  {
+    "id": "perceptron-learning-rule",
+    "title": "Single Perceptron & Linear Separability",
+    "courseId": "deep-learning",
+    "prerequisites": ["gradient-descent-optimization"],
+    "examFrequency": "high",
+    "traceEngine": "perceptron",
+    "summary": "Weighted sum z = w.x + b, step activation, perceptron weight updates, and the XOR limitation.",
+    "sampleProblems": [
+      {
+        "text": "Trace 1 epoch of the Perceptron update rule (lr=0.5) on AND gate samples starting from w=(0,0), b=0.",
+        "marks": 10
+      },
+      {
+        "text": "Prove why a single linear perceptron cannot learn the 2-input XOR function.",
+        "marks": 5
+      }
+    ]
+  },
+  {
+    "id": "mlp-backpropagation",
+    "title": "Multilayer Perceptrons & Backpropagation Chain Rule",
+    "courseId": "deep-learning",
+    "prerequisites": ["perceptron-learning-rule", "multivariable-chain-jacobian"],
+    "examFrequency": "high",
+    "traceEngine": "tinyNeuralNet",
+    "summary": "Forward pass activations, output delta computation, hidden error propagation, and weight updates.",
+    "sampleProblems": [
+      {
+        "text": "Compute one full forward pass and backpropagation weight update on a 2-2-1 sigmoid neural net with squared error.",
+        "marks": 15
+      },
+      {
+        "text": "Compare Sigmoid, Tanh, and ReLU activations on vanishing gradient behavior.",
+        "marks": 5
+      }
+    ]
+  },
+  {
+    "id": "cnn-convolutions-pooling",
+    "title": "CNN Convolutions, Stride, Padding & Feature Maps",
+    "courseId": "deep-learning",
+    "prerequisites": ["mlp-backpropagation"],
+    "examFrequency": "high",
+    "summary": "Output spatial dimension formula floor((W - K + 2P)/S) + 1, receptive fields, and parameter count.",
+    "sampleProblems": [
+      {
+        "text": "Compute a 2D convolution output map of a 4x4 input with a 2x2 kernel (stride=1, padding=0) and count layer parameters for 32 filters.",
+        "marks": 10
+      },
+      {
+        "text": "Why do CNNs share weights spatially instead of flattening images into dense layers?",
+        "marks": 5
+      }
+    ]
+  },
+  {
+    "id": "regularization-batchnorm-dropout",
+    "title": "Dropout, Batch Normalization & Vanishing Gradients",
+    "courseId": "deep-learning",
+    "prerequisites": ["mlp-backpropagation"],
+    "examFrequency": "medium",
+    "summary": "Inverted dropout scaling between train and eval, BatchNorm mean/variance normalization, and residual skip connections.",
+    "sampleProblems": [
+      {
+        "text": "Trace a BatchNorm forward pass over a mini-batch of 4 scalar activations [2, 4, 6, 8] with gamma=1, beta=0.",
+        "marks": 10
+      },
+      {
+        "text": "How do ResNet skip connections y = F(x) + x solve gradient degradation in deep networks?",
+        "marks": 5
+      }
+    ]
+  },
+  {
+    "id": "rnn-attention-transformers",
+    "title": "Sequence Models: RNN BPTT & Self-Attention QKV",
+    "courseId": "deep-learning",
+    "prerequisites": ["mlp-backpropagation", "svd-pca-foundations"],
+    "examFrequency": "medium",
+    "summary": "Recurrent hidden states, LSTM forget gate intuition, and scaled dot-product attention softmax(QK^T / sqrt(d_k))V.",
+    "sampleProblems": [
+      {
+        "text": "Compute Attention(Q, K, V) = softmax(Q K^T / sqrt(d_k)) V on small 2x2 Q, K, V matrices.",
+        "marks": 10
+      },
+      {
+        "text": "Why do Transformers scale QK^T by 1/sqrt(d_k) before applying softmax?",
+        "marks": 3
+      }
+    ]
+  }
+]
