@@ -105,6 +105,30 @@ export class BoardQueue {
     }
   }
 
+  /**
+   * Mark the currently animating op complete immediately (e.g. on voice barge-in)
+   * without draining queued future ops.
+   */
+  public completeCurrentOp(): BoardOp | null {
+    this.clearTimers();
+    const current = this.activeOp;
+    if (current) {
+      this.activeOp = null;
+      this.onOpComplete?.(current);
+    }
+
+    if (this.queue.length > 0) {
+      this.gapTimer = setTimeout(() => {
+        this.gapTimer = null;
+        this.drainNext();
+      }, this.minGapMs);
+    } else {
+      this.playing = false;
+    }
+
+    return current;
+  }
+
   public skipToEnd(): void {
     this.clearTimers();
 

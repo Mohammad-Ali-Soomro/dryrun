@@ -1,5 +1,9 @@
 import { create } from "zustand";
+import type { SubtitleLanguage } from "@/lib/curriculum/mock-data";
+import type { LessonPlan, ProblemSpec, VerifyResponse } from "@/lib/gemini/schemas";
 import { DEFAULT_LIVE_VOICE, type LiveVoiceName } from "@/lib/live/config";
+import type { LiveSessionSettings, TryFrequencySetting } from "@/lib/live/prompt";
+import type { Trace } from "@/lib/trace/types";
 
 export type LiveConnectionStatus =
   "idle" | "connecting" | "listening" | "thinking" | "speaking" | "error";
@@ -20,6 +24,12 @@ export interface LiveToolLogEntry {
   timestamp: number;
 }
 
+export interface LiveSubtitlesState {
+  urdu: string;
+  roman: string;
+  english: string;
+}
+
 export interface LiveStoreState {
   status: LiveConnectionStatus;
   voiceName: LiveVoiceName;
@@ -35,6 +45,23 @@ export interface LiveStoreState {
   reconnectCount: number;
   error: string | null;
 
+  // Subtitle sync
+  subtitleLanguage: SubtitleLanguage;
+  subtitles: LiveSubtitlesState;
+
+  // Active lesson + interactive try-step state
+  problemSpec: ProblemSpec | null;
+  lessonPlan: LessonPlan | null;
+  activeTrace: Trace | null;
+  examMode: boolean;
+  tryFrequency: TryFrequencySetting;
+  activeStepId: string | null;
+  activeTryStepId: string | null;
+  activeTryPrompt: string | null;
+  tryAttemptCount: number;
+  lastVerifyResult: VerifyResponse | null;
+  lessonSummary: string | null;
+
   setStatus: (status: LiveConnectionStatus) => void;
   setVoiceName: (voiceName: LiveVoiceName) => void;
   setModel: (model: string | null) => void;
@@ -48,6 +75,24 @@ export interface LiveStoreState {
   setResumptionHandle: (handle: string | null) => void;
   incrementReconnectCount: () => void;
   setError: (error: string | null) => void;
+
+  setSubtitleLanguage: (lang: SubtitleLanguage) => void;
+  setUrduSubtitle: (urdu: string) => void;
+  setRomanSubtitle: (roman: string) => void;
+  setEnglishSubtitle: (english: string) => void;
+  clearSubtitles: () => void;
+
+  setSessionContext: (ctx: {
+    problemSpec: ProblemSpec | null;
+    lessonPlan: LessonPlan | null;
+    trace?: Trace | null;
+    settings?: Partial<LiveSessionSettings>;
+  }) => void;
+  setActiveTrace: (trace: Trace | null) => void;
+  setActiveStepId: (stepId: string | null) => void;
+  openTryStep: (stepId: string, prompt: string) => void;
+  recordVerifyResult: (stepId: string, result: VerifyResponse) => number;
+  finishLesson: (summary: string) => void;
   resetSessionState: () => void;
 }
 
@@ -63,7 +108,7 @@ function mergeFragment(prev: string, incoming: string): string {
   if (!prev) return incoming;
   if (incoming.startsWith(prev)) return incoming;
   const needsSpace =
-    !prev.endsWith(" ") && !incoming.startsWith(" ") && !/^[.,!?;:)\]]/.test(incoming);
+    !prev.endsWith(" ") && !incoming.startsWith(" ") && !/^[.,!?;:۔؟)\]]/.test(incoming);
   return needsSpace ? `${prev} ${incoming}` : `${prev}${incoming}`;
 }
 
@@ -81,6 +126,21 @@ export const useLiveStore = create<LiveStoreState>((set, get) => ({
   resumptionHandle: null,
   reconnectCount: 0,
   error: null,
+
+  subtitleLanguage: "urdu",
+  subtitles: { urdu: "", roman: "", english: "" },
+
+  problemSpec: null,
+  lessonPlan: null,
+  activeTrace: null,
+  examMode: false,
+  tryFrequency: "key_steps",
+  activeStepId: null,
+  activeTryStepId: null,
+  activeTryPrompt: null,
+  tryAttemptCount: 0,
+  lastVerifyResult: null,
+  lessonSummary: null,
 
   setStatus: (status) => set({ status }),
   setVoiceName: (voiceName) => set({ voiceName }),
@@ -162,6 +222,66 @@ export const useLiveStore = create<LiveStoreState>((set, get) => ({
   incrementReconnectCount: () => set((state) => ({ reconnectCount: state.reconnectCount + 1 })),
   setError: (error) => set({ error, status: error ? "error" : get().status }),
 
+  setSubtitleLanguage: (subtitleLanguage) => set({ subtitleLanguage }),
+  setUrduSubtitle: (urdu) => set((state) => ({ subtitles: { ...state.subtitles, urdu } })),
+  setRomanSubtitle: (roman) => set((state) => ({ subtitles: { ...state.subtitles, roman } })),
+  setEnglishSubtitle: (english) => set((state) => ({ subtitles: { ...state.subtitles, english } })),
+  clearSubtitles: () => set({ subtitles: { urdu: "", roman: "", english: "" } }),
+
+  setSessionContext: ({ problemSpec, lessonPlan, trace, settings }) =>
+    set((state) => ({
+      problemSpec,
+      lessonPlan,
+      activeTrace: trace ?? state.activeTrace,
+      examMode: settings?.examMode ?? state.examMode,
+      tryFrequency: settings?.tryFrequency ?? state.tryFrequency,
+      subtitleLanguage: settings?.subtitleLanguage ?? state.subtitleLanguage,
+      activeStepId: lessonPlan?.steps[0]?.id ?? null,
+      subtitles: {
+        ...state.subtitles,
+        english: lessonPlan?.steps[0]?.spokenOutlineEnglish ?? state.subtitles.english,
+      },
+    })),
+
+  setActiveTrace: (activeTrace) => set({ activeTrace }),
+  setActiveStepId: (stepId) => {
+    const plan = get().lessonPlan;
+    const matchedStep = plan?.steps.find((s) => s.id === stepId);
+    set((state) => ({
+      activeStepId: stepId,
+      subtitles: matchedStep
+        ? { ...state.subtitles, english: matchedStep.spokenOutlineEnglish }
+        : state.subtitles,
+    }));
+  },
+
+  openTryStep: (stepId, prompt) =>
+    set((state) => ({
+      activeTryStepId: stepId,
+      activeTryPrompt: prompt,
+      activeStepId: stepId,
+      tryAttemptCount: state.activeTryStepId === stepId ? state.tryAttemptCount : 0,
+      lastVerifyResult: state.activeTryStepId === stepId ? state.lastVerifyResult : null,
+    })),
+
+  recordVerifyResult: (stepId, result) => {
+    const state = get();
+    const attempt = state.activeTryStepId === stepId ? state.tryAttemptCount + 1 : 1;
+    set({
+      activeTryStepId: stepId,
+      tryAttemptCount: attempt,
+      lastVerifyResult: result,
+    });
+    return attempt;
+  },
+
+  finishLesson: (summary) =>
+    set({
+      lessonSummary: summary,
+      activeTryStepId: null,
+      activeTryPrompt: null,
+    }),
+
   resetSessionState: () =>
     set({
       status: "idle",
@@ -175,5 +295,11 @@ export const useLiveStore = create<LiveStoreState>((set, get) => ({
       resumptionHandle: null,
       reconnectCount: 0,
       error: null,
+      subtitles: { urdu: "", roman: "", english: "" },
+      activeTryStepId: null,
+      activeTryPrompt: null,
+      tryAttemptCount: 0,
+      lastVerifyResult: null,
+      lessonSummary: null,
     }),
 }));

@@ -291,7 +291,7 @@ describe("LiveSession & Zustand live store orchestration", () => {
           {
             id: "call_1",
             name: "run_trace",
-            args: { algorithm: "dijkstra", inputJson: "{}" },
+            args: { name: "dijkstra", input: {} },
           },
         ],
       },

@@ -1,13 +1,18 @@
 import {
+  FunctionResponseScheduling,
   GoogleGenAI,
   type FunctionCall,
+  type FunctionResponse,
   type LiveCallbacks,
   type LiveConnectConfig,
   type LiveServerMessage,
   type Session,
 } from "@google/genai";
+import type { CapturedStudentWork } from "@/lib/board/capture";
+import type { VerifyRequest, VerifyResponse } from "@/lib/gemini/schemas";
 import { buildLiveConnectConfig, DEFAULT_LIVE_VOICE, type LiveVoiceName } from "./config";
 import { AudioPlaybackQueue } from "./audio-queue";
+import { getSharedPacedBoard, type PacedBoardController } from "./paced-board";
 import {
   computeRmsLevel,
   downsampleFloat32,
@@ -16,6 +21,9 @@ import {
   int16ToBase64,
   Pcm16Chunker,
 } from "./pcm";
+import { buildSessionContextText, type SessionContextPayload } from "./prompt";
+import { SubtitleTransliterator } from "./subtitles";
+import { executeLiveToolCall } from "./tools";
 import { useLiveStore } from "@/store/live-store";
 
 export interface LiveTokenResponse {
@@ -34,6 +42,10 @@ export interface LiveSessionOptions {
   voiceName?: LiveVoiceName;
   systemInstruction?: string;
   silenceDurationMs?: number;
+  boardController?: PacedBoardController;
+  subtitleTransliterator?: SubtitleTransliterator;
+  verifyStudentStep?: (req: VerifyRequest) => Promise<VerifyResponse>;
+  captureWork?: () => CapturedStudentWork;
   onToolCall?: ToolCallHandler;
   fetchToken?: (opts: {
     voiceName: LiveVoiceName;
@@ -90,6 +102,8 @@ async function defaultConnectSdk(params: {
 export class LiveSession {
   private readonly options: LiveSessionOptions;
   private readonly now: () => number;
+  private readonly boardController: PacedBoardController;
+  private readonly subtitleTransliterator: SubtitleTransliterator;
   private session: Session | null = null;
   private playbackQueue: AudioPlaybackQueue;
   private mediaStream: MediaStream | null = null;
@@ -101,11 +115,15 @@ export class LiveSession {
   private manuallyStopped = false;
   private turnStartTime: number | null = null;
   private firstAudioRecordedForTurn = false;
+  private pendingSessionContext: SessionContextPayload | null = null;
+  private contextInjectedForSession = false;
 
   constructor(options: LiveSessionOptions = {}) {
     this.options = options;
     this.now =
       options.now ?? (() => (typeof performance !== "undefined" ? performance.now() : Date.now()));
+    this.boardController = options.boardController ?? getSharedPacedBoard();
+    this.subtitleTransliterator = options.subtitleTransliterator ?? new SubtitleTransliterator();
     this.playbackQueue = new AudioPlaybackQueue({
       onLevel: (level) => useLiveStore.getState().setOutputLevel(level),
       onPlaybackChange: (isPlaying) => {
@@ -121,12 +139,44 @@ export class LiveSession {
     return this.session !== null;
   }
 
+  /**
+   * Store and inject ProblemSpec, LessonPlan, optional deterministic trace, and
+   * settings into the Live session using sendClientContent.
+   */
+  public injectSessionContext(payload: SessionContextPayload): void {
+    this.pendingSessionContext = payload;
+    this.contextInjectedForSession = false;
+    useLiveStore.getState().setSessionContext({
+      problemSpec: payload.problemSpec,
+      lessonPlan: payload.lessonPlan,
+      trace: payload.trace ?? null,
+      settings: payload.settings,
+    });
+
+    if (this.session) {
+      this.flushPendingSessionContext();
+    }
+  }
+
+  private flushPendingSessionContext(): void {
+    if (!this.session || !this.pendingSessionContext || this.contextInjectedForSession) {
+      return;
+    }
+    const text = buildSessionContextText(this.pendingSessionContext);
+    this.session.sendClientContent({
+      turns: [{ role: "user", parts: [{ text }] }],
+      turnComplete: false,
+    });
+    this.contextInjectedForSession = true;
+  }
+
   public async start(overrideVoice?: LiveVoiceName): Promise<void> {
     const store = useLiveStore.getState();
     const voiceName =
       overrideVoice ?? this.options.voiceName ?? store.voiceName ?? DEFAULT_LIVE_VOICE;
 
     this.manuallyStopped = false;
+    this.subtitleTransliterator.reset();
     store.setError(null);
     store.setVoiceName(voiceName);
     store.setStatus("connecting");
@@ -155,6 +205,7 @@ export class LiveSession {
     const voiceName =
       overrideVoice ?? this.options.voiceName ?? store.voiceName ?? DEFAULT_LIVE_VOICE;
     this.manuallyStopped = false;
+    this.subtitleTransliterator.reset();
     store.setError(null);
     store.setVoiceName(voiceName);
     store.setStatus("connecting");
@@ -209,6 +260,11 @@ export class LiveSession {
       config,
       callbacks,
     });
+
+    if (!resumptionHandle) {
+      this.contextInjectedForSession = false;
+      this.flushPendingSessionContext();
+    }
   }
 
   private async startMicCapture(): Promise<void> {
@@ -246,14 +302,12 @@ export class LiveSession {
         this.handleMicChunk(samples, event.data.level);
       };
       source.connect(worklet);
-      // Connect through a muted gain node so some browsers keep audioWorklet ticking without echo.
       const muteGain = ctx.createGain();
       muteGain.gain.value = 0;
       worklet.connect(muteGain);
       muteGain.connect(ctx.destination);
       this.workletNode = worklet;
     } catch {
-      // Fallback for browsers or environments where AudioWorklet fails to load.
       const processor = ctx.createScriptProcessor(2048, 1, 1);
       const chunker = new Pcm16Chunker();
       processor.onaudioprocess = (audioEvent) => {
@@ -302,6 +356,7 @@ export class LiveSession {
     const store = useLiveStore.getState();
     store.appendUserTranscript(clean, true);
     store.setStatus("thinking");
+    this.subtitleTransliterator.reset();
     this.turnStartTime = this.now();
     this.firstAudioRecordedForTurn = false;
 
@@ -334,6 +389,8 @@ export class LiveSession {
 
     if (content.interrupted) {
       this.playbackQueue.flush();
+      this.boardController.interrupt();
+      await this.subtitleTransliterator.flushPending();
       store.setOutputLevel(0);
       this.firstAudioRecordedForTurn = false;
       this.turnStartTime = null;
@@ -356,10 +413,9 @@ export class LiveSession {
     }
 
     if (content.outputTranscription?.text) {
-      store.appendModelTranscript(
-        content.outputTranscription.text,
-        Boolean(content.outputTranscription.finished),
-      );
+      const finished = Boolean(content.outputTranscription.finished);
+      store.appendModelTranscript(content.outputTranscription.text, finished);
+      this.subtitleTransliterator.pushFragment(content.outputTranscription.text, finished);
     }
 
     if (content.modelTurn?.parts) {
@@ -380,6 +436,8 @@ export class LiveSession {
 
     if (content.turnComplete) {
       store.commitCurrentTranscripts();
+      await this.subtitleTransliterator.flushPending();
+      this.subtitleTransliterator.reset();
       this.turnStartTime = null;
       this.firstAudioRecordedForTurn = false;
       if (!this.playbackQueue.isPlaying) {
@@ -391,7 +449,7 @@ export class LiveSession {
 
   private async handleToolCalls(calls: FunctionCall[]): Promise<void> {
     const store = useLiveStore.getState();
-    const responses = [];
+    const responses: FunctionResponse[] = [];
 
     for (const call of calls) {
       const name = call.name || "unknown_tool";
@@ -399,22 +457,50 @@ export class LiveSession {
       const callId = call.id || `${name}_${Date.now()}`;
 
       let result: Record<string, unknown>;
+      let scheduling: FunctionResponseScheduling = FunctionResponseScheduling.SILENT;
+
       if (this.options.onToolCall) {
         try {
           result = await this.options.onToolCall(call);
+          scheduling = FunctionResponseScheduling.WHEN_IDLE;
         } catch (err) {
           result = {
             ok: false,
             error: err instanceof Error ? err.message : "Tool execution failed.",
           };
+          scheduling = FunctionResponseScheduling.WHEN_IDLE;
         }
       } else {
-        result = {
-          ok: true,
-          status: "logged_stub",
-          tool: name,
-          note: "Tool call logged in voice layer; full execution connects in tutor orchestrator.",
-        };
+        try {
+          const executed = await executeLiveToolCall(call, {
+            board: this.boardController,
+            verifyStudentStep: this.options.verifyStudentStep,
+            captureWork: this.options.captureWork,
+            onImmediateAck: (ack) => {
+              if (this.session) {
+                this.session.sendToolResponse({
+                  functionResponses: [
+                    {
+                      id: ack.callId,
+                      name: ack.name,
+                      response: ack.response,
+                      scheduling: ack.scheduling,
+                      willContinue: ack.willContinue,
+                    },
+                  ],
+                });
+              }
+            },
+          });
+          result = executed.response;
+          scheduling = executed.scheduling;
+        } catch (err) {
+          result = {
+            ok: false,
+            error: err instanceof Error ? err.message : "Tool execution failed.",
+          };
+          scheduling = FunctionResponseScheduling.WHEN_IDLE;
+        }
       }
 
       store.addToolLog({
@@ -428,6 +514,10 @@ export class LiveSession {
         id: call.id,
         name,
         response: result,
+        scheduling,
+        ...(name === "check_student_step" && !this.options.onToolCall
+          ? { willContinue: false }
+          : {}),
       });
     }
 

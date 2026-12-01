@@ -159,7 +159,7 @@ export function SessionShell({ session }: SessionShellProps) {
         {/* Center canvas column (paper board + centered subtitle & voice dock) */}
         <div className="relative flex min-w-0 flex-1 flex-col">
           <main className="flex-1 overflow-y-auto px-2 pt-3 pb-48 sm:px-6 sm:pt-6 sm:pb-44 md:pl-20 lg:px-8">
-            <Board />
+            <Board connectStore />
           </main>
 
           {feedbackVariant === null && (

@@ -4,7 +4,8 @@ import {
   type CreateAuthTokenConfig,
   type LiveConnectConfig,
 } from "@google/genai";
-import { LIVE_TOOL_DECLARATIONS } from "./tools";
+import { USTAD_SYSTEM_INSTRUCTION } from "./prompt";
+import { LIVE_TOOL_DECLARATIONS } from "./tool-declarations";
 
 export const DEFAULT_LIVE_MODEL = "gemini-3.8-live";
 export const DEFAULT_LIVE_VOICE = "Charon";
@@ -22,9 +23,7 @@ export const TOKEN_EXPIRE_MINUTES = 30;
 export const NEW_SESSION_WINDOW_MINUTES = 1;
 export const DEFAULT_SILENCE_DURATION_MS = 700;
 
-export const DEFAULT_TUTOR_SYSTEM_INSTRUCTION = `You are "Ustad", an encouraging, exam-focused CS and AI tutor for Pakistani university undergraduates on DryRun.
-Speak natural Pakistani Urdu (Roman Urdu / conversational Urdu) mixed smoothly with standard English technical terms — NEVER translate technical terms like stack, pointer, recursion, array, graph, vertex, edge, deadlock, cache, O(n log n), DP, or SQL.
-Explain step by step while keeping the pace clear and conversational. Wait briefly when the student pauses to think, and ask the student to try the next step when appropriate.`;
+export const DEFAULT_TUTOR_SYSTEM_INSTRUCTION = USTAD_SYSTEM_INSTRUCTION;
 
 export interface BuildLiveConfigOptions {
   voiceName?: LiveVoiceName;
